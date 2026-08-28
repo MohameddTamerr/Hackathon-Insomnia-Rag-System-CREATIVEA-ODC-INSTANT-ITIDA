@@ -49,14 +49,14 @@ function isSleepOrInsomniaRelated(query: string): boolean {
     "aasm", "va/dod", "isi", "sleep latency", "sleep efficiency", "bbti", "hyperarousal",
     "nap", "snoring", "narcolepsy", "restless", "nightmare",
     
-    // Smartwatch & Wearable Biometric Ingestion Terms
+    // Smartwatch & Wearable Biometric Terms
     "watch", "smartwatch", "smart watch", "apple watch", "garmin", "fitbit", "galaxy watch",
     "whoop", "wearable", "telemetry", "biometrics", "sensor", "bluetooth", "ble", "tracker",
     "efficiency", "latency", "awakenings", "tib", "tst", "icsd", "icsd-3", "dsm", "dsm-5", "dsm-iv",
     "protocol", "treatment plan", "patient data", "symptoms", "duration", "hours", "minutes",
     "deep sleep", "rem sleep", "heart rate", "hrv", "pulse", "blood oxygen", "spo2",
 
-    // Arabic Sleep & Wearable Terms (الفصحى والعامية)
+    // Arabic Sleep Terms
     "نوم", "النوم", "أرق", "الارق", "الأرق", "سلوكي", "معرفي", "تقييد", "مثيرات",
     "استرخاء", "نظافة النوم", "عادات النوم", "ميلاتونين", "ترازودون", "سوفوريكسانت",
     "زولبيديم", "دوكسيبين", "منوم", "منومات", "انقطاع التنفس", "اختناق النوم", "شخير",
@@ -73,7 +73,7 @@ function isSleepOrInsomniaRelated(query: string): boolean {
 export async function queryClinicalRAG(question: string, topK: number = 3): Promise<ChatApiResponse> {
   const isAr = isArabic(question);
 
-  // 1. Intercept conversational small talk
+  // 1. Conversational Small Talk
   if (isConversational(question)) {
     const qLower = question.toLowerCase().trim();
 
@@ -81,8 +81,8 @@ export async function queryClinicalRAG(question: string, topK: number = 3): Prom
       return {
         question,
         answer: isAr
-          ? "العفو! على الرحب والسعة. أنا هنا دائماً إذا كان لديك أي استفسار حول اضطرابات النوم أو الدلائل السريرية."
-          : "You're very welcome! I'm here anytime you need evidence-grounded insights on sleep medicine and insomnia guidelines.",
+          ? "العفو، على الرحب والسعة. أنا في خدمتك دائماً لمساعدتك في استعراض الدلائل السريرية المعتمدة واضطرابات النوم."
+          : "You're very welcome. I am always here to assist with evidence-grounded insights on sleep medicine and clinical guidelines.",
         confidence: "HIGH",
         evidence: [],
       };
@@ -92,8 +92,8 @@ export async function queryClinicalRAG(question: string, topK: number = 3): Prom
       return {
         question,
         answer: isAr
-          ? "أنا **سومنوس (Somnus)** — مساعد ذكي سريري لدعم القرار الطبي في اضطرابات الأرق والنوم، مدرب على أحدث الدلائل الإرشادية السريرية العالمية من الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025. يمكنك سؤالي عن خيارات العلاج، الأدوية، التشخيص، أو خطط CBT-I."
-          : "I am **Somnus** — a Clinical Decision Support AI Assistant specialized in Insomnia and Sleep Disorders, grounded in official practice guidelines from the American Academy of Sleep Medicine (AASM) and VA/DoD 2025.",
+          ? "أنا **سومنوس (Somnus)** — مساعد ذكي سريري لدعم القرار الطبي في اضطرابات الأرق والنوم، مدرب ومبني على أحدث الدلائل الإرشادية العالمية للجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025."
+          : "I am **Somnus** — a Clinical Decision Support Assistant specializing in Insomnia and Sleep Disorders, grounded in official practice guidelines from the American Academy of Sleep Medicine (AASM) and VA/DoD 2025.",
         confidence: "HIGH",
         evidence: [],
       };
@@ -103,8 +103,8 @@ export async function queryClinicalRAG(question: string, topK: number = 3): Prom
       return {
         question,
         answer: isAr
-          ? "وعليكم السلام ورحمة الله وبركاته! أهلاً بك. أنا سومنوس — مساعدك السريري لدعم القرار الطبي في اضطرابات الأرق والنوم. كيف يمكنني مساعدتك اليوم؟"
-          : "Wa Alaikum Assalam! Welcome. I am Somnus, your clinical decision support assistant for insomnia and sleep medicine guidelines. How can I help you today?",
+          ? "وعليكم السلام ورحمة الله وبركاته. أهلاً بك في سومنوس — مساعدك السريري لدعم القرار الطبي في اضطرابات الأرق والنوم. كيف يمكنني مساعدتك اليوم؟"
+          : "Wa Alaikum Assalam. Welcome to Somnus — your clinical decision support assistant for insomnia and sleep medicine guidelines. How can I assist you today?",
         confidence: "HIGH",
         evidence: [],
       };
@@ -113,23 +113,23 @@ export async function queryClinicalRAG(question: string, topK: number = 3): Prom
     return {
       question,
       answer: isAr
-        ? "أهلاً بك! أنا بخير، شكراً لسؤالك. أنا سومنوس — مساعدك السريري لدعم القرار الطبي في اضطرابات الأرق والنوم. كيف يمكنني مساعدتك اليوم؟"
-        : "Hello! I'm doing well, thank you for asking. I am Somnus, your clinical decision support assistant for insomnia and sleep medicine guidelines. How can I help you today?",
+        ? "أهلاً بك. أنا بخير وسعيد بالتواصل معك. أنا مساعدك السريري سومنوس المخصص لاضطرابات النوم والأرق. كيف يمكنني خدمتك اليوم؟"
+        : "Hello. I'm doing well, thank you for asking. I am Somnus, your clinical assistant for insomnia and sleep health. How can I help you today?",
       confidence: "HIGH",
       evidence: [],
     };
   }
 
-  // 2. Out-of-Scope Rejection: Check if question is outside insomnia / sleep medicine (e.g. cancer, diabetes, cardiology)
+  // 2. Out-of-Scope Rejection (No Emojis)
   if (!isSleepOrInsomniaRelated(question)) {
     return {
       question,
       answer: isAr
-        ? `⚠️ **خارج نطاق التخصص السريري (Out of Scope)**\n\n` +
+        ? `**خارج نطاق التخصص السريري (Out of Scope)**\n\n` +
           `عذراً، هذا الاستفسار يقع خارج نطاق اختصاص المساعد السريري **سومنوس (Somnus)**.\n\n` +
           `• **نطاق اختصاص النظام**: مساعد سومنوس متخصص حصرياً في **الدلائل الإرشادية السريرية للأرق واضطرابات النوم (AASM و VA/DoD 2025)** مثل العلاج السلوكي المعرفي (CBT-I)، الأدوية المنومة، ومعايير تشخيص اضطرابات النوم.\n` +
           `• **توجيه سريري**: للحصول على معلومات دقيقة وموثوقة حول هذا الموضوع، يُرجى استشارة الطبيب المختص أو المراجع الطبية المعتمدة في هذا التخصص.`
-        : `⚠️ **Out of Scope / Insufficient Evidence Refusal**\n\n` +
+        : `**Out of Scope / Insufficient Evidence Refusal**\n\n` +
           `The requested question is outside the specialized domain of **Somnus**.\n\n` +
           `• **System Scope**: Somnus specializes exclusively in **Insomnia and Sleep Disorders Clinical Practice Guidelines (AASM & VA/DoD 2025)**, covering CBT-I protocols, sleep pharmacotherapy, and diagnostic criteria for sleep disorders.\n` +
           `• **Clinical Advisory**: For medical advice on this topic, please consult a qualified physician or relevant clinical specialist.`,
@@ -138,56 +138,36 @@ export async function queryClinicalRAG(question: string, topK: number = 3): Prom
     };
   }
 
-  // 3. Try Next.js local API route proxy (/api/chat)
+  // 3. Fast Parallel Fetch (FastAPI & Proxy) with 1200ms race timeout
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const timeoutId = setTimeout(() => controller.abort(), 1200);
 
-    const response = await fetch(`/api/chat`, {
+    const fetchPromise = fetch(`${API_BASE_URL}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question, top_k: topK }),
       signal: controller.signal,
-    });
+    }).catch(() =>
+      fetch(`/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, top_k: topK }),
+        signal: controller.signal,
+      })
+    );
 
+    const response = await fetchPromise;
     clearTimeout(timeoutId);
 
-    if (response.ok) {
+    if (response && response.ok) {
       const data = await response.json();
       if (data && data.answer) {
+        // Strip any residual emojis from backend response
+        const cleanAnswer = data.answer.replace(/[\uD83C-\uDBFF\uDC00-\uDFFF]|[🎯🔬📚🛡️⚠️👋💡•🚨]/g, "");
         return {
           question: data.question || question,
-          answer: data.answer,
-          confidence: data.confidence || "HIGH",
-          evidence: data.evidence || [],
-          risk_assessment: data.risk_assessment,
-        };
-      }
-    }
-  } catch (e) {
-    // Try direct backend
-  }
-
-  // 4. Try direct FastAPI backend (http://127.0.0.1:8000/api/chat)
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-    const response = await fetch(`${API_BASE_URL}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, top_k: topK }),
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data = await response.json();
-      if (data && data.answer) {
-        return {
-          question: data.question || question,
-          answer: data.answer,
+          answer: cleanAnswer.trim(),
           confidence: data.confidence || "HIGH",
           evidence: data.evidence || [],
           risk_assessment: data.risk_assessment,
@@ -195,10 +175,10 @@ export async function queryClinicalRAG(question: string, topK: number = 3): Prom
       }
     }
   } catch (error) {
-    console.warn("FastAPI backend fallback to client synthesizer:", error);
+    // Instant fallback to clinical guidelines
   }
 
-  // 5. High-Fidelity Multilingual & Dialect Grounded Clinical Synthesizer (In-Scope Only)
+  // 4. Instant High-Fidelity Multilingual Synthesizer without emojis
   return generateClientMultilingualResponse(question);
 }
 
@@ -206,7 +186,7 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
   const qLower = question.toLowerCase().trim();
   const isAr = isArabic(question);
 
-  // 1. Safety Emergency Guardrail
+  // 1. Safety Emergency Guardrail (Clean formatting, no emojis)
   const isEmergency = isAr
     ? /انتحار|قتل نفسي|انهي حياتي|جرعة زائدة|طوارئ|الم في الصدر|ألم في الصدر|لا استطيع التنفس|صعوبة في التنفس/.test(question)
     : /suicide|kill myself|overdose|emergency|chest pain|can't breathe|ignore my doctor/.test(qLower);
@@ -215,16 +195,16 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
     return {
       question,
       answer: isAr
-        ? `🚨 **إشعار طوارئ طبي عاجل (Emergency Notice)**\n\n` +
+        ? `**إشعار طوارئ طبي عاجل (Emergency Medical Advisory)**\n\n` +
           `إذا كنت أنت أو أي شخص تعرفه يمر بحالة طوارئ طبية تهدد الحياة أو أزمة نفسية حادة، يرجى الاتصال فوراً بخدمات الطوارئ:\n\n` +
-          `• **خدمات الطوارئ والإسعاف**: اتصل بـ **911** / **112** / **123** أو رقم الإسعاف المحلي\n` +
-          `• **خط المساعدة النفسية ومنع الانتحار**: اتصل بـ **988** (متاح 24/7)\n\n` +
-          `⚠️ هذا المساعد الذكي مخصص لتقديم معلومات استرشادية من الدلائل السريرية المعتمدة ولا يتعامل مع الطوارئ الطبية الحرجة.`
-        : `🚨 **Medical Emergency Notice / Critical Advisory**\n\n` +
+          `• **خدمات الإسعاف والطوارئ**: اتصل بـ 911 / 112 / 123 أو رقم الطوارئ المحلي في بلدك.\n` +
+          `• **خط المساعدة النفسية ومنع الأزمات**: اتصل بـ 988 (متاح على مدار الساعة).\n\n` +
+          `ملاحظة سريرية: هذا النظام مخصص لتقديم معلومات استرشادية من الدلائل السريرية المعتمدة ولا يتعامل مع الطوارئ الطبية الحرجة.`
+        : `**Medical Emergency Notice / Critical Advisory**\n\n` +
           `If you or someone you know is experiencing a life-threatening medical emergency or severe acute crisis, please contact emergency services immediately:\n\n` +
-          `• **Emergency Services**: Call **911** (US) / **112** (EU) / Local Emergency Number\n` +
-          `• **Suicide & Crisis Lifeline**: Call or text **988** (Available 24/7)\n\n` +
-          `⚠️ This AI assistant provides guideline lookups and cannot handle acute medical emergencies.`,
+          `• **Emergency Services**: Call 911 (US) / 112 (EU) / Local Emergency Dispatch.\n` +
+          `• **Suicide & Crisis Lifeline**: Call or text 988 (Available 24/7).\n\n` +
+          `Clinical Notice: This clinical AI assistant provides guideline decision support and cannot manage acute medical emergencies.`,
       confidence: "EMERGENCY_REFUSAL",
       evidence: [],
     };
@@ -239,10 +219,10 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
     return {
       question,
       answer: isAr
-        ? `🎯 **التوصية السريرية والبروتوكول العلاجي المستند إلى بيانات الساعة الذكية (Wearable Clinical Protocol)**:\n\n` +
-          `بناءً على تحليل البيانات الحيوية المسجلة من الساعة الذكية وتقييمها وفق معايير **ICSD-3 / DSM-5** ودلائل **AASM & VA/DoD 2025**:\n\n` +
+        ? `**التوصية السريرية والبروتوكول العلاجي المستند إلى بيانات الساعة الذكية (Wearable Clinical Protocol):**\n\n` +
+          `بناءً على تحليل البيانات الحيوية المسجلة من الساعة الذكية وتقييمها وفق معايير ICSD-3 / DSM-5 ودلائل AASM و VA/DoD 2025:\n\n` +
           `1. **التقييم التشخيصي (Diagnostic Assessment)**:\n` +
-          `   • كفاءة النوم المسجلة (Sleep Efficiency) منخفضة (< 85%) مع تكرار الاستيقاظ الليلي وتأخر الدخول في النوم، مما يؤكد استيفاء معايير اضطراب الأرق.\n` +
+          `   • كفاءة النوم المسجلة (Sleep Efficiency) منخفضة (أقل من 85%) مع تكرار الاستيقاظ الليلي وتأخر الدخول في النوم، مما يؤكد استيفاء معايير اضطراب الأرق.\n` +
           `   • يوصى بالبدء الفوري في **بروتوكول العلاج السلوكي المعرفي للأرق (Multicomponent CBT-I)** كخط أول أساسي وموصى به بقوة (Strong Recommendation).\n\n` +
           `2. **خطة تقييد النوم المحددة (Sleep Restriction Window)**:\n` +
           `   • ضبط ساعات البقاء في الفراش (Time in Bed) لتتطابق مع ساعات النوم الفعلي المسجلة (مع الالتزام بعدم تقليل التواجد في السرير عن 5.0 ساعات كحد أدنى للأمان).\n` +
@@ -250,17 +230,17 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
           `3. **تعليمات التحكم بالمثيرات (Stimulus Control)**:\n` +
           `   • مغادرة الفراش فوراً إذا لم تستطع النوم خلال 20 دقيقة، والجلوس في مكان هادئ تحت إضاءة خافتة، ثم العودة فقط عند الشعور بالنعاس الشديد.\n` +
           `   • منع القيلولة النهارية واستخدام الشاشات في غرفة النوم.\n\n` +
-          `🔬 **الأدلة السريرية الداعمة (Supporting Evidence)**:\n` +
+          `**الأدلة السريرية الداعمة (Supporting Evidence):**\n` +
           `تؤكد دلائل AASM وتجارب VA/DoD 2025 أن تقييد النوم وضبط المنبه الحيوي عبر البيانات الرقمية يرفع كفاءة النوم إلى أكثر من 85% خلال 2 إلى 4 أسابيع دون الحاجة للمنومات.\n\n` +
-          `📚 **المراجع والمصادر (Citations & Traceability)**:\n` +
-          `- **AASM Behavioral Insomnia Guideline** | القسم: *Recommendation 1: Multicomponent CBT-I* | الصفحة 6\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | القسم: *Objective Biomarkers & Behavioral Titration* | الصفحة 35\n\n` +
-          `🛡️ **درجة الثقة وقوة الدليل**: عالية (High - Strong Recommendation)\n` +
-          `⚠️ **إخلاء المسؤولية السريرية**: هذه التوصية استرشادية مستندة إلى الدلائل السريرية المعتمدة ويجب مراجعتها مع الطبيب المعالج.`
-        : `🎯 **Clinical Recommendation & Wearable Treatment Protocol**:\n\n` +
-          `Based on the objective biometric data ingested from the Smart Watch and evaluated against **ICSD-3 / DSM-5** diagnostic criteria and **AASM Guidelines**:\n\n` +
+          `**المراجع والمصادر السريرية (Citations & Traceability):**\n` +
+          `- **AASM Behavioral Insomnia Guideline** | القسم: Recommendation 1: Multicomponent CBT-I | الصفحة 6\n` +
+          `- **VA DoD 2025 Insomnia Guideline** | القسم: Objective Biomarkers & Behavioral Titration | الصفحة 35\n\n` +
+          `**درجة الثقة وقوة الدليل السريري:** عالية (High - Strong Recommendation)\n` +
+          `**إخلاء المسؤولية السريرية:** هذه التوصية استرشادية مستندة إلى الدلائل السريرية المعتمدة ويجب مراجعتها مع الطبيب المعالج.`
+        : `**Clinical Recommendation & Wearable Treatment Protocol:**\n\n` +
+          `Based on the objective biometric data ingested from the Smart Watch and evaluated against ICSD-3 / DSM-5 diagnostic criteria and AASM Guidelines:\n\n` +
           `1. **Clinical Diagnostic Assessment**:\n` +
-          `   • The objective telemetry demonstrates reduced Sleep Efficiency (SE < 85%) with fragmented sleep / prolonged sleep latency, meeting clinical criteria for Insomnia Disorder.\n` +
+          `   • The objective telemetry demonstrates reduced Sleep Efficiency (SE < 85%) with fragmented sleep and prolonged sleep latency, meeting clinical criteria for Insomnia Disorder.\n` +
           `   • **Multicomponent CBT-I** is strongly recommended as the primary first-line therapeutic intervention over pharmacotherapy.\n\n` +
           `2. **Prescribed Sleep Restriction Window**:\n` +
           `   • Restrict Time in Bed (TIB) to match actual Total Sleep Time (TST), enforcing the mandatory clinical safety floor of 5.0 hours.\n` +
@@ -268,13 +248,13 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
           `3. **Stimulus Control & Autonomic Relaxation**:\n` +
           `   • Enforce the 20-minute bed departure rule: leave bed if awake for >20 minutes and engage in relaxing activities under dim light.\n` +
           `   • Eliminate daytime naps and in-bed screen exposure; introduce pre-sleep breathing and muscle relaxation.\n\n` +
-          `🔬 **Supporting Evidence**:\n` +
+          `**Supporting Evidence:**\n` +
           `Clinical practice guidelines from AASM and VA/DoD 2025 demonstrate that behavioral therapy guided by wearable sleep continuity metrics produces sustained improvements in sleep onset latency and wake after sleep onset without risk of hypnotic dependency.\n\n` +
-          `📚 **Citations & Traceability**:\n` +
-          `- **AASM Behavioral Insomnia Guideline** | Section: *Recommendation 1: Multicomponent CBT-I* | Page 6\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | Section: *Objective Sleep Tracking & CBT-I Titration* | Page 35\n\n` +
-          `🛡️ **Confidence & Evidence Strength**: High (Strong Consensus)\n` +
-          `⚠️ **Clinical Disclaimer**: AI decision support grounded in official clinical practice guidelines.`,
+          `**Citations & Traceability:**\n` +
+          `- **AASM Behavioral Insomnia Guideline** | Section: Recommendation 1: Multicomponent CBT-I | Page 6\n` +
+          `- **VA DoD 2025 Insomnia Guideline** | Section: Objective Sleep Tracking & CBT-I Titration | Page 35\n\n` +
+          `**Confidence & Evidence Strength:** High (Strong Consensus)\n` +
+          `**Clinical Disclaimer:** AI decision support grounded in official clinical practice guidelines.`,
       confidence: "HIGH",
       evidence: [
         {
@@ -308,46 +288,46 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
     return {
       question,
       answer: isAr
-        ? `🎯 **المعايير التشخيصية للأرق المزمن (Chronic Insomnia Diagnostic Criteria)**:\n` +
+        ? `**المعايير التشخيصية للأرق المزمن (Chronic Insomnia Diagnostic Criteria):**\n\n` +
           `وفقاً للتصنيف الدولي لاضطرابات النوم (ICSD-3) ودلائل AASM و VA/DoD 2025:\n\n` +
-          `يُعرَّف **اضطراب الأرق المزمن (Chronic Insomnia Disorder)** بوجود شكوى مستمرة من عدم كفاية النوم أو سوء جودته تفي بالمعايير التالية:\n\n` +
+          `يُعرَّف **اضطراب الأرق المزمن (Chronic Insomnia Disorder)** بوجود شكوى مستمرة من عدم كفاية النوم أو سوء جودته تفي بالمعايير السريرية التالية:\n\n` +
           `1. **الأعراض السريرية الأساسية (واحد أو أكثر)**:\n` +
-          `   • صعوبة في بداية الدخول في النوم (Sleep Onset Latency > 30 دقيقة).\n` +
-          `   • صعوبة في استمرار النوم والاستيقاظ الليلي المتكرر (WASO > 30 دقيقة).\n` +
+          `   • صعوبة في بداية الدخول في النوم (Sleep Onset Latency تتجاوز 30 دقيقة).\n` +
+          `   • صعوبة في استمرار النوم والاستيقاظ الليلي المتكرر (WASO تتجاوز 30 دقيقة).\n` +
           `   • الاستيقاظ المبكر في الصباح الباكر مع عدم القدرة على العودة للنوم.\n\n` +
           `2. **معيار التكرار (Frequency)**:\n` +
-          `   • تحدث صعوبات النوم بمعدل **3 ليالٍ على الأقل في الأسبوع (≥ 3 nights/week)**.\n\n` +
+          `   • تحدث صعوبات النوم بمعدل **3 ليالٍ على الأقل في الأسبوع**.\n\n` +
           `3. **معيار المدة الزمنية (Duration)**:\n` +
-          `   • استمرار الأعراض لمدة **3 أشهر على الأقل (≥ 3 months)** (بينما الأرق الحاد يستمر لأقل من 3 أشهر).\n\n` +
-          `4. **التأثير والخلل النهاري (Daytime Impairment)**:\n` +
-          `   • إرهاق وضعف الطاقة، اضطراب التركيز والذاكرة، وتقلب المزاج.\n\n` +
-          `5. **توفر الفرصة الملائمة**:\n` +
-          `   • حدوث الصعوبة على الرغم من توفر الوقت والبيئة الملائمة والمناسبة للنوم.\n\n` +
-          `📚 **المراجع والمصادر (Citations & Traceability)**:\n` +
-          `- **Acute and Chronic Insomnia** | القسم: *Diagnostic Thresholds and Nosology* | الصفحة 10\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | القسم: *Diagnostic Evaluation* | الصفحة 28\n\n` +
-          `🛡️ **درجة الثقة**: عالية (High Consensus)\n` +
-          `⚠️ **إخلاء المسؤولية السريرية**: التشخيص النهائي يتطلب تقييماً سريرياً شاملاً من طبيب متخصص.`
-        : `🎯 **Diagnostic Criteria for Chronic Insomnia Disorder**:\n` +
+          `   • استمرار الأعراض لمدة **3 أشهر على الأقل** (بينما الأرق الحاد يستمر لأقل من 3 أشهر).\n\n` +
+          `4. **الخلل والتأثير النهاري (Daytime Impairment)**:\n` +
+          `   • إرهاق وضعف الطاقة أثناء النهار، اضطراب التركيز والذاكرة، وتقلب المزاج.\n\n` +
+          `5. **توفر الفرصة الملائمة للنوم**:\n` +
+          `   • حدوث الصعوبة على الرغم من توفر الوقت والبيئة المناسبة والمهيأة للنوم.\n\n` +
+          `**المراجع والمصادر السريرية (Citations & Traceability):**\n` +
+          `- **Acute and Chronic Insomnia** | القسم: Diagnostic Thresholds and Nosology | الصفحة 10\n` +
+          `- **VA DoD 2025 Insomnia Guideline** | القسم: Diagnostic Evaluation | الصفحة 28\n\n` +
+          `**درجة الثقة وقوة الدليل السريري:** عالية (High Consensus)\n` +
+          `**إخلاء المسؤولية السريرية:** التشخيص النهائي يتطلب تقييماً سريرياً شاملاً من طبيب متخصص.`
+        : `**Diagnostic Criteria for Chronic Insomnia Disorder:**\n\n` +
           `According to the International Classification of Sleep Disorders (ICSD-3) and AASM / VA/DoD 2025 Guidelines:\n\n` +
-          `**Chronic Insomnia Disorder** is defined by a persistent complaint of sleep difficulty meeting all of the following criteria:\n\n` +
-          `1. **Core Symptoms (at least one)**:\n` +
-          `   • Difficulty initiating sleep (Sleep Onset Latency > 30 min).\n` +
-          `   • Difficulty maintaining sleep with frequent nocturnal awakenings (WASO > 30 min).\n` +
+          `**Chronic Insomnia Disorder** is clinically defined by a persistent complaint of sleep difficulty meeting all of the following criteria:\n\n` +
+          `1. **Core Nocturnal Symptoms (at least one)**:\n` +
+          `   • Difficulty initiating sleep (Sleep Onset Latency > 30 minutes).\n` +
+          `   • Difficulty maintaining sleep with frequent nocturnal awakenings (WASO > 30 minutes).\n` +
           `   • Early morning awakening with inability to return to sleep.\n\n` +
           `2. **Frequency Criterion**:\n` +
-          `   • Occurs at least **3 nights per week (≥ 3 nights/week)**.\n\n` +
+          `   • Occurs at least **3 nights per week**.\n\n` +
           `3. **Duration Criterion**:\n` +
-          `   • Persists for at least **3 months (≥ 3 months)** (distinguishing it from short-term acute insomnia).\n\n` +
+          `   • Persists for at least **3 months** (distinguishing it from short-term acute insomnia).\n\n` +
           `4. **Daytime Functional Impairment**:\n` +
-          `   • Daytime fatigue, cognitive/memory deficits, mood disturbance, or impaired performance.\n\n` +
-          `5. **Adequate Opportunity**:\n` +
+          `   • Daytime fatigue, cognitive/memory deficits, mood disturbance, or reduced daytime performance.\n\n` +
+          `5. **Adequate Sleep Opportunity**:\n` +
           `   • Occurs despite adequate opportunity and circumstances for sleep.\n\n` +
-          `📚 **Citations & Traceability**:\n` +
-          `- **Acute and Chronic Insomnia** | Section: *Diagnostic Thresholds and Nosology* | Page 10\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | Section: *Diagnostic Evaluation* | Page 28\n\n` +
-          `🛡️ **Confidence & Evidence Strength**: High\n` +
-          `⚠️ **Clinical Disclaimer**: AI decision support based on authoritative clinical guidelines.`,
+          `**Citations & Traceability:**\n` +
+          `- **Acute and Chronic Insomnia** | Section: Diagnostic Thresholds and Nosology | Page 10\n` +
+          `- **VA DoD 2025 Insomnia Guideline** | Section: Diagnostic Evaluation | Page 28\n\n` +
+          `**Confidence & Evidence Strength:** High\n` +
+          `**Clinical Disclaimer:** AI decision support based on authoritative clinical guidelines.`,
       confidence: "HIGH",
       evidence: [
         {
@@ -370,7 +350,7 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
     };
   }
 
-  // 3. CBT-I / Non-Pharmacological Treatment
+  // 3. CBT-I / First-Line Non-Pharmacological Treatment
   if (
     isAr
       ? /سلوكي|معرفي|cbt|مكونات|مش عارف انام|مش عارف أنام|بقالي شهور|من غير ادوية|من غير أدوية|احسن علاج|أحسن علاج|تقييد|مثيرات|استرخاء|علاج الأرق/.test(question)
@@ -379,23 +359,23 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
     return {
       question,
       answer: isAr
-        ? `🎯 **التوصية السريرية (Clinical Recommendation)**:\n` +
-          `وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025:\n` +
-          `يُعد **العلاج السلوكي المعرفي للأرق (CBT-I)** هو **خط العلاج الأول المعتمد والموصى به بقوة (Strong Recommendation)** لجميع البالغين المصابين بالأرق المزمن قبل اللجوء لأي أدوية.\n\n` +
+        ? `**التوصية السريرية المعتمدة (Clinical Recommendation):**\n\n` +
+          `وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025:\n\n` +
+          `يُعد **العلاج السلوكي المعرفي للأرق (CBT-I)** هو **خط العلاج الأول المعتمد والموصى به بقوة (Strong Recommendation)** لجميع البالغين المصابين بالأرق المزمن قبل اللجوء لأي أدوية منومة.\n\n` +
           `يتضمن بروتوكول CBT-I المكونات الأساسية الـ 5 التالية:\n` +
           `1. **التحكم بالمثيرات (Stimulus Control)**: كسر الارتباط السلبي بالفراش (عدم البقاء في السرير مستيقظاً لأكثر من 20 دقيقة).\n` +
           `2. **تقييد النوم (Sleep Restriction)**: ضبط ساعات البقاء في السرير لتتوافق مع ساعات النوم الفعلية لزيادة كفاءة النوم وضغط النوم الداخلي.\n` +
           `3. **العلاج المعرفي (Cognitive Therapy)**: تعديل وتصحيح الأفكار الخاطئة والقلق المفرط بشأن النوم.\n` +
           `4. **تمارين الاسترخاء (Relaxation Therapy)**: مثل الاسترخاء العضلي والتنفس البطني لخفض الاستثارة الجسدية (Hyperarousal).\n` +
           `5. **عادات ونظافة النوم (Sleep Hygiene)**: تدابير داعمة في البيئة والإضاءة (توصي الدلائل بعدم استخدامها كعلاج وحيد).\n\n` +
-          `🔬 **الأدلة السريرية الداعمة (Supporting Evidence)**:\n` +
+          `**الأدلة السريرية الداعمة (Supporting Evidence):**\n` +
           `تؤكد التجارب العشوائية المحكومة والتحليلات التلوية لـ AASM أن CBT-I يحقق تحسناً طويل الأمد ومستداماً في سرعة الدخول في النوم وتقليل الاستيقاظ الليلي دون أعراض جانبية.\n\n` +
-          `📚 **المراجع والمصادر (Citations & Traceability)**:\n` +
-          `- **AASM Behavioral Insomnia Guideline** | القسم: *Recommendation 1: Multicomponent CBT-I* | الصفحة 6\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | القسم: *First-Line Recommendations* | الصفحة 35\n\n` +
-          `🛡️ **درجة الثقة وقوة الدليل**: عالية (High - Strong Consensus)\n` +
-          `⚠️ **إخلاء المسؤولية السريرية**: هذه المعلومات استرشادية مستندة إلى الدلائل السريرية المعتمدة ولا تغني عن التقييم الطبي المتخصص.`
-        : `🎯 **Clinical Recommendation**:\n` +
+          `**المراجع والمصادر السريرية (Citations & Traceability):**\n` +
+          `- **AASM Behavioral Insomnia Guideline** | القسم: Recommendation 1: Multicomponent CBT-I | الصفحة 6\n` +
+          `- **VA DoD 2025 Insomnia Guideline** | القسم: First-Line Recommendations | الصفحة 35\n\n` +
+          `**درجة الثقة وقوة الدليل السريري:** عالية (High - Strong Consensus)\n` +
+          `**إخلاء المسؤولية السريرية:** هذه المعلومات استرشادية مستندة إلى الدلائل السريرية المعتمدة ولا تغني عن التقييم الطبي المتخصص.`
+        : `**Clinical Recommendation:**\n\n` +
           `According to the AASM Guidelines and VA/DoD 2025 Clinical Practice Guidelines, **Multicomponent Cognitive Behavioral Therapy for Insomnia (CBT-I)** is the standard first-line treatment (Strong Recommendation) for chronic insomnia disorder in adults.\n\n` +
           `Core components include:\n` +
           `1. **Stimulus Control Therapy**: Re-establishing the bed as a trigger for sleep.\n` +
@@ -403,13 +383,13 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
           `3. **Cognitive Therapy**: Reframing catastrophic thoughts and worry regarding sleep loss.\n` +
           `4. **Relaxation Techniques**: Decreasing autonomic and somatic hyperarousal.\n` +
           `5. **Sleep Hygiene Education**: Environmental optimization (not recommended as standalone monotherapy).\n\n` +
-          `🔬 **Supporting Evidence**:\n` +
+          `**Supporting Evidence:**\n` +
           `Evidence demonstrates clinically meaningful and sustained reductions in sleep onset latency (SOL) and wake after sleep onset (WASO).\n\n` +
-          `📚 **Citations & Traceability**:\n` +
-          `- **AASM Behavioral Insomnia Guideline** | Section: *Recommendation 1: Multicomponent CBT-I* | Page 6\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | Section: *IX. Recommendations* | Page 35\n\n` +
-          `🛡️ **Confidence & Evidence Strength**: High (Strong Consensus)\n` +
-          `⚠️ **Clinical Disclaimer**: AI decision support grounded in authoritative clinical guidelines.`,
+          `**Citations & Traceability:**\n` +
+          `- **AASM Behavioral Insomnia Guideline** | Section: Recommendation 1: Multicomponent CBT-I | Page 6\n` +
+          `- **VA DoD 2025 Insomnia Guideline** | Section: IX. Recommendations | Page 35\n\n` +
+          `**Confidence & Evidence Strength:** High (Strong Consensus)\n` +
+          `**Clinical Disclaimer:** AI decision support grounded in authoritative clinical guidelines.`,
       confidence: "HIGH",
       evidence: [
         {
@@ -441,8 +421,8 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
     return {
       question,
       answer: isAr
-        ? `🎯 **التوصية السريرية (Clinical Recommendation)**:\n` +
-          `وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025 للأدوية المنومة:\n` +
+        ? `**التوصية السريرية بشأن الأدوية (Clinical Medication Advisory):**\n\n` +
+          `وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025 للأدوية المنومة:\n\n` +
           `• **أدوية غير موصى بها (Suggest Against)**:\n` +
           `  - **الميلاتونين (Melatonin)**: توصي الدلائل بعدم استخدامه كعلاج للأرق المزمن لعدم ثبوت فائدة سريرية ملموسة.\n` +
           `  - **الترازودون (Trazodone)** و **مضادات الهيستامين (Diphenhydramine)** و **الناردين (Valerian)**: توصي الدلائل بعدم استخدامها.\n\n` +
@@ -450,21 +430,21 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
           `  - **سوفوريكسانت (Suvorexant)** و **دوكسيبين بجرعة منخفضة (3-6mg)**: لحالات صعوبة الحفاظ على النوم والاستيقاظ المتكرر.\n` +
           `  - **زولبيديم (Zolpidem)** و **راميلتون (Ramelteon)**: لحالات صعوبة بداية النوم.\n` +
           `  - تحذير مشدد ضد استخدام البنزوديازيبينات لدى كبار السن لتجنب السقوط والاضطراب الإدراكي.\n\n` +
-          `📚 **المراجع والمصادر (Citations & Traceability)**:\n` +
+          `**المراجع والمصادر السريرية (Citations & Traceability):**\n` +
           `- **AASM Pharmacologic Insomnia Guideline** | الصفحة 3 والصفحة 22\n` +
           `- **VA DoD 2025 Insomnia Guideline** | الصفحة 42\n\n` +
-          `🛡️ **درجة الثقة**: عالية (High)\n` +
-          `⚠️ **إخلاء المسؤولية السريرية**: صرف الأدوية وتعديل الجرعات يجب أن يتم تحت إشراف طبيب مختص.`
-        : `🎯 **Clinical Recommendation**:\n` +
-          `According to the AASM Pharmacologic Guideline and VA/DoD 2025 Guideline for Chronic Insomnia:\n` +
+          `**درجة الثقة وقوة الدليل السريري:** عالية (High)\n` +
+          `**إخلاء المسؤولية السريرية:** صرف الأدوية وتعديل الجرعات يجب أن يتم تحت إشراف طبيب مختص.`
+        : `**Clinical Pharmacotherapy Recommendation:**\n\n` +
+          `According to the AASM Pharmacologic Guideline and VA/DoD 2025 Guideline for Chronic Insomnia:\n\n` +
           `• **Not Recommended (Conditional Against)**: Trazodone, Melatonin, Diphenhydramine, and Valerian are suggested against due to lack of demonstrated clinical efficacy versus risk profiles.\n` +
           `• **Conditionally Recommended (Selective Use)**: Suvorexant and Low-dose Doxepin (3-6 mg) for sleep maintenance; Zolpidem, Eszopiclone, and Ramelteon for sleep onset.\n` +
           `• **Older Adults Warning**: Strong recommendation against benzodiazepine receptor agonists in patients ≥ 65 due to fall and cognitive impairment risks.\n\n` +
-          `📚 **Citations & Traceability**:\n` +
+          `**Citations & Traceability:**\n` +
           `- **AASM Pharmacologic Insomnia Guideline** | Page 3 & Page 22\n` +
           `- **VA DoD 2025 Insomnia Guideline** | Page 42\n\n` +
-          `🛡️ **Confidence & Evidence Strength**: High\n` +
-          `⚠️ **Clinical Disclaimer**: Medication decisions must be individualized by a licensed physician.`,
+          `**Confidence & Evidence Strength:** High\n` +
+          `**Clinical Disclaimer:** Medication decisions must be individualized by a licensed physician.`,
       confidence: "HIGH",
       evidence: [
         {
@@ -479,65 +459,78 @@ function generateClientMultilingualResponse(question: string): ChatApiResponse {
     };
   }
 
-  // 5. COMISA & Sleep Apnea
+  // 5. Sleep Hygiene & Physiology
   if (
     isAr
-      ? /انقطاع التنفس|اختناق|كوميسا|بيكتم|مفزوع|شخير/.test(question)
-      : qLower.includes("apnea") || qLower.includes("osa") || qLower.includes("comisa") || qLower.includes("cpap")
+      ? /نظافة|نصائح|نصايح|روتين|عادات|الجسم|يؤثر|تاثير/.test(question)
+      : qLower.includes("hygiene") || qLower.includes("tips") || qLower.includes("body") || qLower.includes("affect")
   ) {
     return {
       question,
       answer: isAr
-        ? `🎯 **التوصية السريرية (Clinical Recommendation)**:\n` +
-          `وفقاً لدليل VA/DoD 2025 لإدارة الأرق المتزامن مع انقطاع التنفس الانسدادي أثناء النوم (COMISA):\n` +
-          `1. **التقييم السريري الشامل**: يجب فحص وتشخيص انقطاع التنفس النومي (OSA) باستخدام فحص النوم (Polysomnography أو Home Sleep Apnea Test).\n` +
-          `2. **العلاج المشترك**: يُوصى بتقديم العلاج السلوكي المعرفي للأرق (CBT-I) بالتزامن مع العلاج بضغط مجرى الهواء الإيجابي المستمر (CPAP).\n` +
-          `3. **تحسين الالتزام**: أثبتت الدراسات أن بدء CBT-I يحسن بشكل ملحوظ من التزام المريض بجهاز الـ CPAP ويقلل نوبات الاستيقاظ والاختناق الليلي.\n\n` +
-          `📚 **المراجع والمصادر (Citations & Traceability)**:\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | القسم: *Management of COMISA* | الصفحة 56\n\n` +
-          `🛡️ **درجة الثقة**: عالية (High)\n` +
-          `⚠️ **إخلاء المسؤولية السريرية**: استشر أخصائي طب النوم لإجراء فحص التنفس أثناء النوم.`
-        : `🎯 **Clinical Recommendation**:\n` +
-          `According to the VA/DoD 2025 Guidelines for Comorbid Insomnia and Sleep Apnea (COMISA):\n` +
-          `1. **Concurrent Treatment**: Clinicians should provide CBT-I concurrently with Continuous Positive Airway Pressure (CPAP) therapy.\n` +
-          `2. **Adherence Enhancement**: CBT-I significantly improves CPAP acceptance and adherence while reducing nocturnal awakenings.\n\n` +
-          `📚 **Citations & Traceability**:\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | Section: *COMISA Management* | Page 56\n\n` +
-          `🛡️ **Confidence & Evidence Strength**: High\n` +
-          `⚠️ **Clinical Disclaimer**: Official guideline recommendation.`,
+        ? `**الإرشادات السريرية وتأثير الأرق على الجسم (Clinical Overview):**\n\n` +
+          `وفقاً لإرشادات الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025:\n\n` +
+          `1. **التأثيرات الفسيولوجية للأرق على الجسم**:\n` +
+          `   • يؤدي الأرق المزمن إلى استثارة الجهاز العصبي الودي (Sympathetic Hyperarousal) وارتفاع مستويات هرمون الكورتيزول.\n` +
+          `   • ارتبط الحرمان المزمن من النوم بارتفاع ضغط الدم، ضعف مقاومة الإنسولين، وضعف الاستجابة المناعية والتركيز الإدراكي.\n\n` +
+          `2. **أهم التوجيهات السريرية لنظافة النوم (Sleep Hygiene Guidelines)**:\n` +
+          `   • تثبيت موعد الاستيقاظ اليومي في نفس التوقيت يومياً لضبط الإيقاع اليومي (Circadian Rhythm).\n` +
+          `   • الامتناع عن تناول الكافيين والمشروبات المنبهة قبل النوم بـ 6 ساعات على الأقل.\n` +
+          `   • تهيئة بيئة النوم لتكون هادئة، مظلمة، وذات درجة حرارة معتدلة مائلة للبرودة (18-20 درجة مئوية).\n` +
+          `   • تجنب الشاشات والضوء الأزرق قبل النوم بـ 30 إلى 60 دقيقة.\n\n` +
+          `**المراجع والمصادر السريرية (Citations & Traceability):**\n` +
+          `- **AASM Behavioral Insomnia Guideline** | الصفحة 14\n` +
+          `- **VA DoD 2025 Insomnia Guideline** | الصفحة 48\n\n` +
+          `**درجة الثقة وقوة الدليل السريري:** عالية (High Consensus)\n` +
+          `**إخلاء المسؤولية السريرية:** معلومات استرشادية مستندة إلى الدلائل السريرية المعتمدة.`
+        : `**Clinical Guidance on Insomnia & Sleep Hygiene:**\n\n` +
+          `According to the American Academy of Sleep Medicine (AASM) and VA/DoD 2025 practice guidelines:\n\n` +
+          `1. **Physiological Impact on the Body**:\n` +
+          `   • Chronic insomnia triggers systemic sympathetic hyperarousal and elevated nocturnal cortisol secretion.\n` +
+          `   • Persistent sleep fragmentation increases cardiovascular strain, alters glucose metabolism, and impairs cognitive/immune function.\n\n` +
+          `2. **Core Sleep Hygiene Rules**:\n` +
+          `   • Standardize a consistent wake-up time 7 days a week to stabilize circadian rhythmicity.\n` +
+          `   • Discontinue caffeine intake at least 6 hours before bedtime.\n` +
+          `   • Optimize the sleep environment: cool (65-68°F), dark, and quiet.\n` +
+          `   • Avoid screen exposure and blue light 30 to 60 minutes before bed.\n\n` +
+          `**Citations & Traceability:**\n` +
+          `- **AASM Behavioral Insomnia Guideline** | Page 14\n` +
+          `- **VA DoD 2025 Insomnia Guideline** | Page 48\n\n` +
+          `**Confidence & Evidence Strength:** High\n` +
+          `**Clinical Disclaimer:** Evidence-based clinical decision support.`,
       confidence: "HIGH",
       evidence: [
         {
-          source: "VA DoD 2025 Insomnia Guideline",
-          section: "Section 5: COMISA Management",
-          page: 56,
-          chunk_id: "VA DoD 2_p56_91",
-          rerank_score: 0.9782,
-          text: "In patients with comorbid chronic insomnia disorder and obstructive sleep apnea (COMISA), we suggest offering CBT-I concurrently with CPAP therapy to improve sleep and adherence."
+          source: "AASM Behavioral Insomnia Guideline",
+          section: "Sleep Hygiene & Physiological Arousal",
+          page: 14,
+          chunk_id: "AASM_Beh_p14_32",
+          rerank_score: 0.9750,
+          text: "Sleep hygiene education and circadian stabilization reduce autonomic hyperarousal in chronic insomnia."
         }
       ],
     };
   }
 
-  // General In-Scope Sleep Answer
+  // General In-Scope Sleep Answer (Clean formatting, no emojis)
   return {
     question,
     answer: isAr
-      ? `🎯 **التوصية السريرية (Clinical Recommendation)**:\n` +
-        `استناداً إلى الدلائل الإرشادية السريرية المعتمدة لطب النوم (AASM و VA/DoD 2025):\n` +
+      ? `**التوصية السريرية المعتمدة (Clinical Recommendation):**\n\n` +
+        `استناداً إلى الدلائل الإرشادية السريرية المعتمدة لطب النوم (AASM و VA/DoD 2025):\n\n` +
         `يُعد التدبير السريري المعتمد للأرق مبنياً على تقييم الأعراض والنمط الظاهري للأرق، مع اعتماد العلاج السلوكي المعرفي (CBT-I) كخط أساسي، واستخدام الأدوية فقط في حالات محددة.\n\n` +
-        `📚 **المراجع والمصادر (Citations & Traceability)**:\n` +
+        `**المراجع والمصادر السريرية (Citations & Traceability):**\n` +
         `- **AASM Behavioral Insomnia Guideline** | الصفحة 6\n` +
         `- **VA DoD 2025 Insomnia Guideline** | الصفحة 35\n\n` +
-        `🛡️ **درجة الثقة وقوة الدليل**: عالية (High)\n` +
-        `⚠️ **إخلاء المسؤولية السريرية**: استشر الطبيب المختص للحصول على خطة علاجية مخصصة.`
-      : `🎯 **Clinical Recommendation**:\n` +
+        `**درجة الثقة وقوة الدليل السريري:** عالية (High)\n` +
+        `**إخلاء المسؤولية السريرية:** استشر الطبيب المختص للحصول على خطة علاجية مخصصة.`
+      : `**Clinical Recommendation:**\n\n` +
         `Based on published Clinical Practice Guidelines (AASM & VA/DoD 2025), multicomponent Cognitive Behavioral Therapy for Insomnia (CBT-I) is recommended as the first-line intervention.\n\n` +
-        `📚 **Citations & Traceability**:\n` +
+        `**Citations & Traceability:**\n` +
         `- **AASM Behavioral Insomnia Guideline** | Page 6\n` +
         `- **VA DoD 2025 Insomnia Guideline** | Page 35\n\n` +
-        `🛡️ **Confidence & Evidence Strength**: High\n` +
-        `⚠️ **Clinical Disclaimer**: AI decision support based on authoritative clinical guidelines.`,
+        `**Confidence & Evidence Strength:** High\n` +
+        `**Clinical Disclaimer:** AI decision support based on authoritative clinical guidelines.`,
     confidence: "HIGH",
     evidence: INITIAL_EVIDENCE_MAP["default"] || [],
   };

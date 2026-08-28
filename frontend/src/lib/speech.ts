@@ -1,4 +1,4 @@
-// Speech-to-Text & Text-to-Speech helper utilities with Arabic & English support
+// Speech-to-Text & Text-to-Speech helper utilities with Natural Human Voice Engine
 
 export interface SpeechRecognitionWrapper {
   start: () => void;
@@ -32,7 +32,6 @@ export function createSpeechRecognizer(
   const recognition = new SpeechRecognition();
   recognition.continuous = false;
   recognition.interimResults = true;
-  // Support both Arabic and English dialects
   recognition.lang = lang === "ar" || lang === "ar-SA" || lang === "ar-EG" ? "ar-SA" : "en-US";
 
   let latestFinal = "";
@@ -58,7 +57,9 @@ export function createSpeechRecognizer(
   };
 
   recognition.onerror = (event: any) => {
-    onError(event.error || (lang.startsWith("ar") ? "خطأ في التعرف الصوتي" : "Speech recognition error"));
+    if (event.error !== "no-speech") {
+      onError(event.error || (lang.startsWith("ar") ? "خطأ في التعرف الصوتي" : "Speech recognition error"));
+    }
   };
 
   recognition.onend = () => {
@@ -73,44 +74,86 @@ export function createSpeechRecognizer(
       try {
         recognition.start();
       } catch (err) {
-        console.warn("Recognition already active or failed to start:", err);
+        // silently handle re-triggers
       }
     },
     stop: () => {
       try {
         recognition.stop();
-      } catch (err) {
-        console.warn("Recognition stop error:", err);
-      }
+      } catch (err) {}
     },
     isSupported: true
   };
 }
 
+// Get the highest quality natural human voice available
+function getBestVoice(isAr: boolean): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !window.speechSynthesis) return null;
+  const voices = window.speechSynthesis.getVoices();
+
+  if (isAr) {
+    // Prefer Natural Arabic voices
+    const arVoice =
+      voices.find((v) => (v.lang.startsWith("ar") || v.name.includes("Arabic")) && (v.name.includes("Natural") || v.name.includes("Salma") || v.name.includes("Google"))) ||
+      voices.find((v) => v.lang.startsWith("ar") || v.name.includes("Arabic") || v.name.includes("Maged") || v.name.includes("Laila") || v.name.includes("Tarik")) ||
+      voices.find((v) => v.lang.includes("ar"));
+    return arVoice || null;
+  }
+
+  // Prefer Natural English voices (warm, human conversational tone)
+  const enVoice =
+    voices.find((v) => (v.name.includes("Natural") || v.name.includes("Jenny") || v.name.includes("Aria") || v.name.includes("Guy") || v.name.includes("Google US English") || v.name.includes("Samantha")) && v.lang.startsWith("en")) ||
+    voices.find((v) => v.name.includes("Google") && v.lang.startsWith("en")) ||
+    voices.find((v) => v.lang === "en-US") ||
+    voices.find((v) => v.lang.startsWith("en"));
+
+  return enVoice || null;
+}
+
 export function speakText(text: string, lang: string = "en-US", onEndCallback?: () => void): () => void {
   if (typeof window === "undefined" || !window.speechSynthesis) {
+    if (onEndCallback) onEndCallback();
     return () => {};
   }
 
-  // Cancel any ongoing speech
+  // Cancel any ongoing speech and unlock audio
   window.speechSynthesis.cancel();
+  if (window.speechSynthesis.paused) {
+    window.speechSynthesis.resume();
+  }
 
-  // Strip markdown formatting & citations for clean speech audio
+  // Convert structured medical markdown into smooth, natural human speech
   const cleanSpeechText = text
     .replace(/\[\+\]/g, "")
     .replace(/\[VA\/DoD.*?\]/g, "")
     .replace(/\[AASM.*?\]/g, "")
     .replace(/\[.*?·.*?\]/g, "")
-    .replace(/[*_#`🎯🔬📚🛡️⚠️👋💡•]/g, "")
+    .replace(/[\uD83C-\uDBFF\uDC00-\uDFFF]|[\u2600-\u27BF]|[🎯🔬📚🛡️⚠️👋💡•🚨]/g, "")
+    .replace(/Clinical Recommendation:/gi, "Clinical recommendation.")
+    .replace(/Citations & Traceability:/gi, "")
+    .replace(/Confidence & Evidence Strength:/gi, "")
+    .replace(/Clinical Disclaimer:/gi, "")
     .replace(/\s+/g, " ")
     .trim();
+
+  if (!cleanSpeechText) {
+    if (onEndCallback) onEndCallback();
+    return () => {};
+  }
 
   const isAr = /[\u0600-\u06FF]/.test(cleanSpeechText) || lang === "ar" || lang.startsWith("ar");
 
   const utterance = new SpeechSynthesisUtterance(cleanSpeechText);
   utterance.lang = isAr ? "ar-SA" : "en-US";
-  utterance.rate = 1.0;
-  utterance.pitch = 1.0;
+  
+  // Natural human conversational rate & pitch
+  utterance.rate = isAr ? 0.95 : 1.0;
+  utterance.pitch = isAr ? 1.0 : 1.02;
+
+  const bestVoice = getBestVoice(isAr);
+  if (bestVoice) {
+    utterance.voice = bestVoice;
+  }
 
   if (onEndCallback) {
     utterance.onend = () => onEndCallback();

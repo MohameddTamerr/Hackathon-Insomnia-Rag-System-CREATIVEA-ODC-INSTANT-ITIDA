@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Mail, Lock, Shield, ArrowRight, Eye, EyeOff, AlertCircle } from "lucide-react";
+import { X, Mail, Lock, Shield, ArrowRight, Eye, EyeOff, AlertCircle, Moon } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../lib/supabaseClient";
 
 interface AuthModalProps {
@@ -35,7 +35,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const isOwnerOrAdmin = inputEmail === "easyyapp@gmail.com" || inputEmail.includes("owner") || inputEmail.includes("admin") || inputEmail === "admin@somnus.health";
     const role = isOwnerOrAdmin ? "owner" : "user";
 
-    // 1. Call FastAPI backend auth endpoint
     try {
       const res = await fetch("http://127.0.0.1:8000/api/auth/login", {
         method: "POST",
@@ -58,7 +57,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       console.warn("Backend auth fetch error:", e);
     }
 
-    // 2. Supabase Auth Fallback
     if (isSupabaseConfigured && supabase) {
       try {
         if (isSignUp) {
@@ -89,26 +87,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in">
-      <div className="bg-[#141926] border border-[#263147] rounded-3xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in select-none">
+      <div className="bg-[#161834] border border-[#2c2f5a] rounded-3xl w-full max-w-md overflow-hidden shadow-2xl flex flex-col">
         {/* Header */}
-        <div className="bg-[#192032] p-5 border-b border-[#263147] flex items-center justify-between">
+        <div className="bg-[#1b1e40] p-5 border-b border-[#2c2f5a] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
-              <Shield className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-2xl bg-violet-600/20 border border-violet-500/40 flex items-center justify-center text-violet-400">
+              <Moon className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-100">
-                Somnus Clinical Portal
+                Somnus Account Portal
               </h2>
               <p className="text-[11px] text-slate-400">
-                Unified Clinical Decision Support Authentication
+                Sign in or switch account
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-[#252f47] transition-colors"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-[#282c58] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -133,9 +131,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="easyyapp@gmail.com or doctor@clinic.org"
+                  placeholder="name@example.com"
                   required
-                  className="w-full bg-[#0c101c] border border-[#263147] rounded-xl py-3 pl-10 pr-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors font-mono"
+                  className="w-full bg-[#1e2042] border border-[#2e3260] rounded-xl py-3 pl-10 pr-3 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-violet-500 transition-colors font-sans"
                 />
               </div>
             </div>
@@ -150,13 +148,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full bg-[#0c101c] border border-[#263147] rounded-xl py-3 pl-10 pr-11 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors font-mono"
+                  className="w-full bg-[#1e2042] border border-[#2e3260] rounded-xl py-3 pl-10 pr-11 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-violet-500 transition-colors font-sans"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3.5 top-3 text-slate-500 hover:text-slate-300 transition-colors p-0.5"
-                  title={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -166,7 +163,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-bold text-xs transition-all shadow-lg shadow-emerald-500/25 mt-2 flex items-center justify-center gap-2"
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-500 hover:to-purple-500 text-white font-bold text-xs transition-all shadow-lg shadow-violet-600/30 mt-2 flex items-center justify-center gap-2"
             >
               <span>{loading ? "Authenticating..." : isSignUp ? "Create Account" : "Sign In to Somnus"}</span>
               <ArrowRight className="w-4 h-4" />

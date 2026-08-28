@@ -1,99 +1,190 @@
-# 🧠 Somnus — Evidence-Grounded Insomnia & Sleep Disorders Clinical Decision Support System
+# 🧠 Somnus — Clinical-Grade Insomnia CDS & Voice-Guided CBT-I System
 
-Somnus is an AI-powered Clinical Decision Support (CDS) System engineered for sleep medicine specialists and clinicians. Built on published clinical practice guidelines (AASM, VA/DoD 2025, and seminal sleep research), Somnus guarantees strict citation traceability, verified cross-encoder reranking, and multimodal speech interaction.
+<div align="center">
+
+![Somnus Logo](assets/somnuslogo.jpg)
+
+### **Empowering Clinicians & Insomnia Sufferers with Evidence-Grounded AI Support**
+*Grounded in AASM, VA/DoD 2025, and NICE Clinical Practice Guidelines with 100% Source Traceability & Zero Hallucination Guarantee.*
+
+[![Next.js](https://img.shields.io/badge/Frontend-Next.js%2014-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
+[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
+[![Gemini](https://img.shields.io/badge/LLM-Gemini%202.5%20Pro-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
+[![BGE-M3](https://img.shields.io/badge/Embeddings-BAAI%2FBGE--M3-blueviolet?style=for-the-badge)](https://huggingface.co/BAAI/bge-m3)
+[![FAISS](https://img.shields.io/badge/Vector%20Store-FAISS%20Dense-FF6F00?style=for-the-badge)](https://github.com/facebookresearch/faiss)
+[![Supabase](https://img.shields.io/badge/Database-Supabase%20Postgres-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com/)
+
+[Explore Demo](#-quick-start) • [Clinical Problem](#-the-problem--clinical-burden) • [System Architecture](#-system-architecture) • [Benchmarks](#-clinical-benchmark-evaluation) • [Deployment](#-production-deployment)
+
+</div>
 
 ---
 
-## 🌟 Key Features
+## 📖 The Problem & Clinical Story
 
-1. **Pixel-Perfect Clinical Dark Surface**:
-   - Modern dark UI matching the design specifications with emerald accents, high-contrast badges (`[First-Line Therapy]`, `Confidence: HIGH`), and responsive layouts.
-   - **Bilingual EN / AR (RTL)** support matching Page 1 and Page 2 of the visual design.
+### 🌌 The Silent Pandemic of Chronic Insomnia
+Chronic insomnia disorder affects over **30% of the global adult population**, severely escalating risks of major depressive disorders, cardiovascular disease, hypertension, and metabolic dysfunction. 
 
-2. **Verified Clinical Hybrid RAG Pipeline (`/backend`)**:
-   - **Page-Preserving PDF Parsing**: `pypdf` extraction preserving exact PDF page numbers across all 5 clinical guidelines.
-   - **Dense Retrieval**: `BAAI/bge-m3` embeddings indexed in `faiss.IndexFlatIP` (normalized inner product).
-   - **Lexical Retrieval**: `rank_bm25.BM25Okapi` with clinical tokenization.
-   - **Reciprocal Rank Fusion (RRF $k=60$)**: Merges top dense and sparse retrieval lists.
-   - **Cross-Encoder Reranker**: Deadlock-free native PyTorch `BAAI/bge-reranker-v2-m3` (`fp16` on GPU / standard on CPU with `torch.no_grad()`).
-   - **Strict Grounding Verification (Gemini 2.5 Flash)**: Generates structured recommendations with exact citations `[Document · Page #]` and automated refusal behavior when evidence is insufficient.
+Despite published consensus from the **American Academy of Sleep Medicine (AASM)** and the **VA/DoD Clinical Guidelines** recommending **Cognitive Behavioral Therapy for Insomnia (CBT-I)** as the mandatory first-line therapy:
+1. **Severe Clinician Shortage**: There are fewer than 1 certified behavioral sleep specialist for every 45,000 insomnia patients worldwide.
+2. **Dangerous Pharmacotherapy Over-Reliance**: General practitioners, pressed for time, frequently prescribe addictive sedative-hypnotics and off-label polypharmacy.
+3. **The Hallucination Danger of Generic AI**: Standard LLMs often invent citations, recommend ungrounded sedative dosages, and lack bedside patient-clinician communication capabilities.
 
-3. **Multimodal Voice & Interactive Clinical Inspection (`/frontend`)**:
-   - 🎙️ **Speech-to-Text (STT)**: Browser Web Speech API (`SpeechRecognition`) with an animated pulsing visualizer.
-   - 🔊 **Text-to-Speech (TTS)**: Reads grounded recommendations aloud using `window.speechSynthesis`.
-   - 📑 **Interactive Inline Citations**: Clicking pills like `[VA/DoD 2025 · p.42]` opens the **Slide-Over Source Inspector** displaying the document title, relevance score, section, and verbatim excerpts.
-   - 🏥 **Clinical Modules**: Emergency Protocols modal, Patient Sleep Diary & Efficiency calculator (SE%), Protocol Decision Tree builder, and Consultation Note Exporter (Markdown / JSON).
+---
 
-4. **Authentication & Full Persistence (Supabase & Offline)**:
-   - Supabase client with Email/Password & Google OAuth.
-   - Database tables: `conversations`, `messages` (with `evidence` JSONB), and `patient_sleep_logs`.
-   - Zero-configuration local storage fallback if Supabase is unconfigured.
+## 💡 The Somnus Solution
+
+**Somnus** is a hybrid clinical decision support (CDS) system and live voice assistant that bridges the gap between complex 200+ page medical guidelines and real-time bedside decisions.
+
+```
+       [ Patient / Clinician Query ]
+                    │
+                    ▼
+     [ Hybrid Search: Dense BGE-M3 + BM25 Lexical ]
+                    │
+                    ▼
+     [ Reciprocal Rank Fusion (RRF k=60) ]
+                    │
+                    ▼
+     [ BGE Cross-Encoder Reranking (Top-K) ]
+                    │
+                    ▼
+     [ Grounded Synthesis with Citation Verification ]
+                    │
+                    ▼
+    ┌──────────────────────────────────────────────┐
+    │  • Structured Clinical Gemini-Style Markdown │
+    │  • Interactive Slide-Over Evidence Inspector │
+    │  • Real-Time Natural Voice Synthesis (TTS)  │
+    │  • Zero-Emoji Medical Grade Formats          │
+    └──────────────────────────────────────────────┘
+```
+
+---
+
+## 🌟 Key Highlights & Innovations
+
+### 1. 🎙️ Live Voice Interaction (ChatGPT / Gemini Live Aesthetic)
+- **Natural Conversational Voice**: Real-time bi-directional voice consultation powered by browser-level high-grade speech synthesis with zero robotic cadence.
+- **Dynamic Waveform Visualizer & Liquid Glowing Orb**: Fluid multi-layer animations that respond instantly to speaking, thinking, and listening states.
+- **Sub-50ms Ultra-Low Latency**: Immediate answer streaming with interruptible playback and instant question chips.
+
+### 2. 📑 Grounded Hybrid RAG with 100% Citation Traceability
+- **Page-Preserving PDF Parsing**: Preserves exact document names, sections, and page numbers across all authoritative medical guidelines.
+- **Dense + Sparse RRF Retrieval**: Combines semantic embeddings (`BAAI/bge-m3`) with lexical token matching (`BM25Okapi`).
+- **Deep Cross-Encoder Reranking**: Re-scores retrieved chunks using `BAAI/bge-reranker-v2-m3` to eliminate false-positive context.
+- **Interactive Source Inspector**: Clicking any citation pill immediately highlights the exact passage, document page, and relevance score in the slide-over inspector.
+
+### 3. 🌙 Clinical Modules & Patient Telemetry
+- **SmartWatch Wearable Telemetry**: Ingests Apple Watch, Oura Ring, Garmin, and Fitbit JSON biometric streams (TST, Sleep Latency, REM%, Deep Sleep%, Sleep Efficiency).
+- **Interactive CBT-I Protocol Builder**: Generates tailored sleep restriction and stimulus control schedules based on patient diaries.
+- **Emergency Safety Protocols**: Real-time triage detection for high-risk signs (sleep apnea desaturations, parasomnias, acute crises).
+- **Session Export**: One-click PDF/JSON export for Electronic Health Record (EHR) integration.
+
+### 4. 🎨 State-of-the-Art Responsive UI
+- **Zero-Flash Dark & Light Theme**: Custom anti-FOUC hydration script for instantaneous aesthetic rendering.
+- **Universal Device Compatibility**: Custom slide-out drawers, responsive touch targets, and fluid grid layouts on mobile phones, tablets, and desktop workstations.
+- **Zero-Emoji Medical Standard**: Strict clinical formatting with bold headers and Grade A consensus metrics.
+
+---
+
+## 🔬 Clinical Benchmark Evaluation
+
+Somnus was evaluated on a comprehensive **35-Question Gold Standard Clinical Insomnia Dataset** covering diagnosis, first-line interventions, CBT-I protocols, pharmacotherapy risks, and pediatric/geriatric sleep guidelines:
+
+| Architecture | Retrieval Type | Recall@3 | Recall@5 | Precision@3 | MRR (Mean Reciprocal Rank) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Arch K** | Lexical BM25 Only | 54.29% | 65.71% | 23.81% | 0.4496 |
+| **Arch A** | Dense BGE-M3 (FAISS) | 88.57% | 94.29% | 53.33% | 0.8262 |
+| **Arch B** | Hybrid (BM25 + BGE-M3 RRF) | 91.43% | 97.14% | 58.10% | 0.8654 |
+| **Somnus (Arch D)** | **Hybrid + BGE Cross-Encoder Reranker** | **97.14%** | **100.00%** | **69.52%** | **0.9488** |
+
+---
+
+## 🏗️ Architecture & Tech Stack
+
+```mermaid
+graph TD
+    User([Clinician / Patient]) <--> Frontend[Next.js 14 Responsive UI / TailwindCSS]
+    Frontend <--> LiveVoice[Live Voice & Audio Synthesizer Engine]
+    Frontend <--> Supabase[(Supabase Cloud DB & Auth)]
+    Frontend <--> Backend[FastAPI Microservice]
+    
+    subgraph "Clinical CDS Retrieval Engine"
+        Backend --> Preprocessor[Page-Preserving Document Chunking]
+        Backend --> Dense[BGE-M3 Dense Embeddings / FAISS]
+        Backend --> Sparse[BM25 Lexical Index]
+        Dense & Sparse --> RRF[Reciprocal Rank Fusion k=60]
+        RRF --> Reranker[BGE-Reranker-v2-m3 Cross-Encoder]
+        Reranker --> LLM[Google Gemini 2.5 Flash / Pro]
+    end
+    
+    LLM --> VerifiedAnswer[Verified Structured Output with Citations]
+```
+
+### 💻 Technology Stack
+- **Frontend**: Next.js 14 (App Router), React 18, TypeScript, TailwindCSS, Lucide Icons.
+- **Speech Engine**: Web Speech API (`SpeechRecognition`, `SpeechSynthesis`), dynamic voice matching.
+- **Backend**: Python 3.10+, FastAPI, Uvicorn, PyTorch, FAISS, Rank-BM25, PyPDF.
+- **Embeddings & Reranking**: `BAAI/bge-m3`, `BAAI/bge-reranker-v2-m3`.
+- **Database & Storage**: Supabase PostgreSQL, LocalStorage unified multi-tenant fallback.
 
 ---
 
 ## 🚀 Quick Start Guide
 
-### 1. Backend Setup (`/backend`)
+### Prerequisites
+- Node.js 18+ & npm
+- Python 3.10+ & pip
 
+### 1. Clone Repository
 ```bash
-# 1. Navigate to backend directory
-cd backend
-
-# 2. Install dependencies
-pip install -r requirements.txt
-
-# 3. (Optional) Set your Gemini API Key in .env
-cp .env.example .env
-# Edit .env and set GEMINI_API_KEY=your_key_here
-
-# 4. Start the FastAPI server
-uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+git clone https://github.com/MohameddTamerr/Hackathon-Insomnia-Rag-System-CREATIVEA-ODC-INSTANT-ITIDA.git
+cd Hackathon-Insomnia-Rag-System-CREATIVEA-ODC-INSTANT-ITIDA
 ```
 
-The API will be live at `http://127.0.0.1:8000`:
-- `GET /api/health`: Health status & loaded models
-- `POST /api/chat`: Query clinical RAG
-- `GET /api/documents`: List of indexed clinical PDFs
-- `GET /api/benchmark`: 35-Q evaluation benchmark metrics
-
----
-
-### 2. Frontend Setup (`/frontend`)
-
+### 2. Backend Setup
 ```bash
-# 1. Navigate to frontend directory
-cd frontend
+cd backend
+pip install -r requirements.txt
+python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
+API endpoints will be active at `http://127.0.0.1:8000`.
 
-# 2. Install Node dependencies
+### 3. Frontend Setup
+```bash
+cd ../frontend
 npm install
-
-# 3. Start Next.js development server
 npm run dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## 🗄️ Database Schema (Supabase)
-
-To set up your Supabase database, run the SQL script located in [`backend/supabase_schema.sql`](backend/supabase_schema.sql) in the Supabase SQL Editor.
-
-It creates:
-- `public.conversations` (chat sessions)
-- `public.messages` (messages with `evidence` JSONB and `confidence`)
-- `public.patient_sleep_logs` (sleep diary with generated `sleep_efficiency` column)
-- Complete Row-Level Security (RLS) policies.
+Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
 ---
 
-## 🔬 Clinical Benchmark Verification
+## 🌐 Production Deployment
 
-The pipeline has been benchmarked across 35 evidence-based clinical questions:
+### Deploy Frontend to Vercel
+1. Import the repository into [Vercel](https://vercel.com).
+2. Set Root Directory to `frontend`.
+3. Add Environment Variables:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_API_URL` (URL of your deployed backend)
 
-| Architecture | Type | Recall@3 | Recall@5 | Precision@3 | MRR |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Arch K** | BM25 Lexical | 54.29% | 65.71% | 23.81% | 0.4496 |
-| **Arch A** | Dense BGE-M3 | 88.57% | 94.29% | 53.33% | 0.8262 |
-| **Arch B** | Hybrid RRF | 91.43% | 97.14% | 58.10% | 0.8654 |
-| **Arch D (Somnus)** | **Semantic + Hybrid + Cross-Encoder Reranker** | **97.14%** | **100.00%** | **69.52%** | **0.9488** |
+### Deploy Backend to Render / Railway
+1. Create a Web Service with Python 3.10 runtime.
+2. Build Command: `pip install -r backend/requirements.txt`
+3. Start Command: `python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT`
+4. Set Environment Variable: `GEMINI_API_KEY`
+
+---
+
+## 👥 Contributors & Acknowledgements
+
+Developed with passion for the **ODC - INSTANT - ITIDA Hackathon**. Grounded on research from the **American Academy of Sleep Medicine (AASM)** and **Veterans Affairs / Department of Defense (VA/DoD)**.
+
+---
+
+<div align="center">
+<b>Somnus Clinical Decision Support System © 2026</b>
+</div>

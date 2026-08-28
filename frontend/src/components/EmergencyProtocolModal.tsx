@@ -15,17 +15,17 @@ export const EmergencyProtocolModal: React.FC<EmergencyProtocolModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-[#0e1628] border border-red-500/40 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl shadow-red-950/50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in select-none">
+      <div className="bg-[#161834] border border-red-500/40 rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl shadow-red-950/40">
         {/* Modal Header */}
-        <div className="bg-gradient-to-r from-red-950/80 via-slate-900 to-[#0e1628] p-5 border-b border-red-500/30 flex items-center justify-between">
+        <div className="bg-gradient-to-r from-red-950/80 via-[#1b1e40] to-[#161834] p-5 border-b border-red-500/30 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-500/20 border border-red-500/50 flex items-center justify-center text-red-400">
-              <ShieldAlert className="w-6 h-6 animate-pulse" />
+            <div className="w-10 h-10 rounded-2xl bg-red-500/20 border border-red-500/50 flex items-center justify-center text-red-400">
+              <ShieldAlert className="w-5 h-5 animate-pulse" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-red-200">
-                Somnus Emergency Clinical Protocol
+              <h2 className="text-base font-bold text-red-200">
+                Somnus Emergency Protocol
               </h2>
               <p className="text-xs text-red-400/80">
                 Acute Sleep Emergencies & Clinical Red Flags
@@ -34,7 +34,7 @@ export const EmergencyProtocolModal: React.FC<EmergencyProtocolModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-[#282c58] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -43,7 +43,7 @@ export const EmergencyProtocolModal: React.FC<EmergencyProtocolModalProps> = ({
         {/* Modal Body */}
         <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-sm text-slate-300">
           {/* Red Flag Warning */}
-          <div className="bg-red-950/40 border border-red-500/30 rounded-xl p-4 flex gap-3 text-xs leading-relaxed text-red-200">
+          <div className="bg-red-950/40 border border-red-500/30 rounded-2xl p-4 flex gap-3 text-xs leading-relaxed text-red-200">
             <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
             <div>
               <strong className="block font-bold text-red-300 mb-1">
@@ -60,7 +60,7 @@ export const EmergencyProtocolModal: React.FC<EmergencyProtocolModalProps> = ({
             </h3>
 
             {/* Item 1 */}
-            <div className="bg-[#111d33] border border-slate-700/60 rounded-xl p-3.5 space-y-1">
+            <div className="bg-[#111327] border border-[#2c2f5a] rounded-2xl p-3.5 space-y-1">
               <div className="flex items-center justify-between font-semibold text-slate-100 text-xs">
                 <span className="flex items-center gap-1.5 text-amber-400">
                   <Flame className="w-3.5 h-3.5" /> 1. Suspected Hypoventilation / Severe OSA Overlap
@@ -73,12 +73,12 @@ export const EmergencyProtocolModal: React.FC<EmergencyProtocolModalProps> = ({
             </div>
 
             {/* Item 2 */}
-            <div className="bg-[#111d33] border border-slate-700/60 rounded-xl p-3.5 space-y-1">
+            <div className="bg-[#111327] border border-[#2c2f5a] rounded-2xl p-3.5 space-y-1">
               <div className="flex items-center justify-between font-semibold text-slate-100 text-xs">
-                <span className="flex items-center gap-1.5 text-emerald-400">
+                <span className="flex items-center gap-1.5 text-violet-400">
                   <CheckCircle className="w-3.5 h-3.5" /> 2. Complex Sleep Behaviors (Z-Drugs Black Box Warning)
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/60">DISCONTINUE</span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-violet-950/60 text-violet-300 border border-violet-800/60">DISCONTINUE</span>
               </div>
               <p className="text-xs text-slate-400">
                 Immediately discontinue zolpidem, eszopiclone, or zaleplon if parasomnias or amnesic sleep events occur. Document drug allergy/intolerance.
@@ -86,7 +86,7 @@ export const EmergencyProtocolModal: React.FC<EmergencyProtocolModalProps> = ({
             </div>
 
             {/* Item 3 */}
-            <div className="bg-[#111d33] border border-slate-700/60 rounded-xl p-3.5 space-y-1">
+            <div className="bg-[#111327] border border-[#2c2f5a] rounded-2xl p-3.5 space-y-1">
               <div className="flex items-center justify-between font-semibold text-slate-100 text-xs">
                 <span className="flex items-center gap-1.5 text-red-400">
                   <PhoneCall className="w-3.5 h-3.5" /> 3. Acute Psychiatric / Suicidal Ideation Crisis
@@ -94,17 +94,17 @@ export const EmergencyProtocolModal: React.FC<EmergencyProtocolModalProps> = ({
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-red-950/60 text-red-300 border border-red-800/60">STAT 988</span>
               </div>
               <p className="text-xs text-slate-400">
-                Initiate emergency psychiatric consultation. Connect with Veterans Crisis Line (Dial 988, then Press 1) or local emergency department.
+                Initiate emergency psychiatric consultation. Connect with Crisis Line (Dial 988) or local emergency department.
               </p>
             </div>
           </div>
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 bg-[#0a101d] border-t border-slate-800 flex justify-end">
+        <div className="p-4 bg-[#111327] border-t border-[#2c2f5a] flex justify-end">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-all"
+            className="px-5 py-2 rounded-xl bg-[#22264c] hover:bg-[#2c3160] text-slate-200 text-xs font-semibold transition-all"
           >
             Acknowledge & Close
           </button>

@@ -650,20 +650,20 @@ STRICT GROUNDING DIRECTIVES:
 3. If the retrieved evidence does not contain sufficient clinical data to answer safely, REFUSE clearly.
 
 MANDATORY OUTPUT FORMAT (English queries):
-🎯 **Clinical Recommendation**: [Direct, evidence-grounded answer stating recommended or non-recommended interventions]
-🔬 **Supporting Evidence**: [Summary of RCTs, meta-analyses, GRADE evidence, and clinical findings from excerpts]
-📚 **Citations & Traceability**:
+**Clinical Recommendation:** [Direct, articulate, evidence-grounded answer stating recommended or non-recommended interventions]
+**Supporting Evidence:** [Summary of RCTs, meta-analyses, GRADE evidence, and clinical findings from excerpts]
+**Citations & Traceability:**
 - Document: [Guideline Name], Section: [Section Name], Page: [Page Number]
-🛡️ **Confidence & Evidence Strength**: [High / Moderate / Insufficient Evidence]
-⚠️ **Clinical Disclaimer**: Official clinical guideline decision support summary.
+**Confidence & Evidence Strength:** [High / Moderate / Insufficient Evidence]
+**Clinical Disclaimer:** Official clinical guideline decision support summary.
 
 MANDATORY OUTPUT FORMAT (Arabic queries):
-🎯 **التوصية السريرية (Clinical Recommendation)**: [إجابة سريرية مباشرة وموثوقة باللغة العربية مستندة إلى الدلائل]
-🔬 **الأدلة السريرية الداعمة (Supporting Evidence)**: [ملخص نتائج التجارب السريرية والأدلة المنهجية المذكورة في الدلائل]
-📚 **المراجع والمصادر (Citations & Traceability)**:
+**التوصية السريرية المعتمدة (Clinical Recommendation):** [إجابة سريرية مباشرة وموثوقة باللغة العربية الفصحى الطبية الميسرة مستندة إلى الدلائل]
+**الأدلة السريرية الداعمة (Supporting Evidence):** [ملخص نتائج التجارب السريرية والأدلة المنهجية المذكورة في الدلائل]
+**المراجع والمصادر السريرية (Citations & Traceability):**
 - الدليل الإرشادي: [Guideline Name], القسم: [Section Name], الصفحة: [Page Number]
-🛡️ **درجة الثقة وقوة الدليل**: [عالية / متوسطة / أدلة غير كافية]
-⚠️ **إخلاء المسؤولية السريرية**: هذه الخلاصة الإرشادية مستندة إلى الدلائل المعتمدة.
+**درجة الثقة وقوة الدليل السريري:** [عالية / متوسطة / أدلة غير كافية]
+**إخلاء المسؤولية السريرية:** هذه الخلاصة الإرشادية مستندة إلى الدلائل السريرية المعتمدة.
 """
 
 def fallback_grounded_answer(query: str, results: list) -> str:

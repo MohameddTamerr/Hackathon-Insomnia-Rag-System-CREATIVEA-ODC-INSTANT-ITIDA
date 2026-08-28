@@ -9,31 +9,34 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: "#13161f",
+        background: "#0f0f1a",
         sidebar: {
-          rail: "#0f1118",
-          list: "#181b24",
-          item: "#202430",
-          hover: "#282d3c",
+          bg: "#12122a",
+          item: "#1a1a35",
+          hover: "#22223f",
+          active: "#7c3aed",
+          border: "#2a2a4a",
         },
         chat: {
-          bg: "#161922",
-          card: "#1e222d",
-          user: "#232836",
-          input: "#222634",
-          border: "#2e3446",
+          bg: "#13132a",
+          card: "#1a1a35",
+          user: "#7c3aed",
+          input: "#1e1e3a",
+          border: "#2a2a4a",
         },
         brand: {
-          50: "#e6fff7",
-          100: "#b3ffe4",
-          200: "#80ffd1",
-          300: "#4dffbd",
-          400: "#1affaa",
-          500: "#00d29e", // Somnus Primary Emerald
-          600: "#00b386",
-          700: "#008f6b",
-          teal: "#00d29e",
-          emerald: "#10b981",
+          50: "#f5f3ff",
+          100: "#ede9fe",
+          200: "#ddd6fe",
+          300: "#c4b5fd",
+          400: "#a78bfa",
+          500: "#8b5cf6",
+          600: "#7c3aed",
+          700: "#6d28d9",
+          800: "#5b21b6",
+          900: "#4c1d95",
+          purple: "#7c3aed",
+          violet: "#8b5cf6",
         },
       },
 
@@ -44,11 +47,16 @@ module.exports = {
       animation: {
         'pulse-subtle': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
         'glow': 'glow 2s ease-in-out infinite alternate',
+        'float': 'float 6s ease-in-out infinite',
       },
       keyframes: {
         glow: {
-          '0%': { boxShadow: '0 0 5px rgba(0, 210, 158, 0.2), 0 0 10px rgba(0, 210, 158, 0.1)' },
-          '100%': { boxShadow: '0 0 15px rgba(0, 210, 158, 0.5), 0 0 25px rgba(0, 210, 158, 0.2)' },
+          '0%': { boxShadow: '0 0 5px rgba(124, 58, 237, 0.2), 0 0 10px rgba(124, 58, 237, 0.1)' },
+          '100%': { boxShadow: '0 0 15px rgba(124, 58, 237, 0.5), 0 0 25px rgba(124, 58, 237, 0.2)' },
+        },
+        float: {
+          '0%, 100%': { transform: 'translateY(0px)' },
+          '50%': { transform: 'translateY(-10px)' },
         }
       }
     },

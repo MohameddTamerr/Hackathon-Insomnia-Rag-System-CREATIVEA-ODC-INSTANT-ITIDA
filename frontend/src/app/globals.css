@@ -4,24 +4,26 @@
 
 @layer base {
   :root {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
+    --background: 240 20% 98%;
+    --foreground: 222 47% 11%;
+    --purple-accent: 263 70% 55%;
+    --purple-glow: rgba(124, 58, 237, 0.15);
   }
 
   body {
-    background-color: #080c14;
-    color: #f1f5f9;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #0d1021;
+    color: #e2e8f0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     overflow-x: hidden;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
 }
 
 /* ==========================================================================
-   Full 100% Comprehensive Clinical Light Mode
+   Full 100% Comprehensive Clinical & Purple Light Mode
    ========================================================================== */
 body.light-theme {
-  background-color: #f8fafc !important;
+  background-color: #f8faff !important;
   color: #0f172a !important;
 }
 
@@ -29,44 +31,50 @@ body.light-theme {
   color-scheme: light;
 }
 
-/* Main Backgrounds & Layouts */
-.light-theme .bg-\[\#13161f\],
-.light-theme .bg-\[\#0d101a\],
+/* Main Backgrounds in Light Mode */
+.light-theme .bg-\[\#0f0f1a\],
+.light-theme .bg-\[\#0d1021\],
+.light-theme .bg-\[\#0a0c18\],
+.light-theme .bg-\[\#0d0f21\],
 .light-theme .bg-\[\#070a12\],
-.light-theme .bg-\[\#090d16\],
-.light-theme .bg-\[\#161922\],
-.light-theme .bg-\[\#161923\] {
-  background-color: rgba(248, 250, 252, 0.88) !important;
-  backdrop-filter: blur(16px) !important;
+.light-theme .bg-\[\#13152c\]\/60,
+.light-theme .bg-\[\#13132a\]\/80,
+.light-theme .bg-\[\#141630\]\/90 {
+  background-color: #f8faff !important;
 }
 
 /* Sidebars, Cards & Panels in Light Mode */
-.light-theme .bg-\[\#1e222d\],
-.light-theme .bg-\[\#181c28\],
-.light-theme .bg-\[\#141926\],
-.light-theme .bg-\[\#111726\],
-.light-theme .bg-\[\#111c30\],
-.light-theme .bg-\[\#0c1424\],
-.light-theme .bg-\[\#0a101d\],
-.light-theme aside {
+.light-theme aside,
+.light-theme .bg-\[\#12122a\],
+.light-theme .bg-\[\#111325\],
+.light-theme .bg-\[\#161834\],
+.light-theme .bg-\[\#171935\],
+.light-theme .bg-\[\#1a1a35\],
+.light-theme .bg-\[\#181a33\]\/90,
+.light-theme .bg-\[\#1b1e40\],
+.light-theme .bg-\[\#141630\],
+.light-theme .bg-\[\#121726\] {
   background-color: #ffffff !important;
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05) !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.04) !important;
 }
 
-/* Inner Inset Cards & Search Inputs */
-.light-theme .bg-\[\#0f1118\],
-.light-theme .bg-\[\#0c101c\],
-.light-theme .bg-\[\#0e121e\],
-.light-theme .bg-\[\#1b2234\],
-.light-theme .bg-\[\#1d2436\],
-.light-theme .bg-\[\#202534\],
-.light-theme .bg-\[\#2a3042\],
-.light-theme .bg-\[\#1d263b\] {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
+/* Inset items & cards in Light Mode */
+.light-theme .bg-\[\#1a1a45\],
+.light-theme .bg-\[\#14143a\],
+.light-theme .bg-\[\#181a38\],
+.light-theme .bg-\[\#161832\],
+.light-theme .bg-\[\#111327\],
+.light-theme .bg-\[\#1e2042\],
+.light-theme .bg-\[\#1b1e42\],
+.light-theme .bg-\[\#14142a\],
+.light-theme .bg-\[\#101224\],
+.light-theme .bg-\[\#0c101c\] {
+  background-color: #f5f3ff !important;
+  border-color: #ede9fe !important;
 }
 
-/* Typography & Text Contrast */
+/* Typography Contrast in Light Mode */
+.light-theme .text-white,
 .light-theme .text-slate-100,
 .light-theme .text-slate-200 {
   color: #0f172a !important;
@@ -74,7 +82,7 @@ body.light-theme {
 
 .light-theme .text-slate-300,
 .light-theme .text-slate-400 {
-  color: #334155 !important;
+  color: #475569 !important;
 }
 
 .light-theme .text-slate-500 {
@@ -88,18 +96,45 @@ body.light-theme {
 }
 
 /* Borders in Light Mode */
-.light-theme .border-\[\#1e222d\],
-.light-theme .border-\[\#202534\],
-.light-theme .border-\[\#2d3447\],
-.light-theme .border-\[\#282e40\],
-.light-theme .border-\[\#232838\],
-.light-theme .border-\[\#263147\],
-.light-theme .border-\[\#253046\],
-.light-theme .border-\[\#1f283d\],
-.light-theme .border-\[\#21293c\],
-.light-theme .border-slate-800,
-.light-theme .border-slate-700\/70 {
-  border-color: #e2e8f0 !important;
+.light-theme .border-\[\#2a2a4a\],
+.light-theme .border-\[\#242749\],
+.light-theme .border-\[\#272b54\],
+.light-theme .border-\[\#2c2f5a\],
+.light-theme .border-\[\#2a2d52\],
+.light-theme .border-\[\#22254a\]\/40,
+.light-theme .border-\[\#25284e\],
+.light-theme .border-\[\#2a2a5a\],
+.light-theme .border-\[\#2e3260\],
+.light-theme .border-slate-800 {
+  border-color: #e8ecf4 !important;
+}
+
+/* Active Navigation Item */
+.nav-active-dark {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  color: #ffffff !important;
+  box-shadow: 0 4px 15px rgba(124, 58, 237, 0.35);
+}
+
+.nav-active-light {
+  background: #f3f0ff !important;
+  color: #7c3aed !important;
+  font-weight: 600 !important;
+}
+
+/* Suggestion Chips in Light & Dark Mode */
+.suggestion-chip-light {
+  background: #ffffff !important;
+  border: 1px solid #e0d9fc !important;
+  color: #6d28d9 !important;
+  box-shadow: 0 2px 8px rgba(109, 40, 217, 0.06);
+}
+
+.suggestion-chip-light:hover {
+  background: #fbf9ff !important;
+  border-color: #7c3aed !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.12);
 }
 
 /* Custom Scrollbars */
@@ -113,30 +148,29 @@ body.light-theme {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(139, 92, 246, 0.25);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(139, 92, 246, 0.45);
 }
 
 /* Citation Pills */
 .citation-pill {
   @apply inline-flex items-center gap-1 px-2.5 py-0.5 mx-1 my-0.5 rounded-full text-xs font-semibold tracking-wide transition-all cursor-pointer select-none;
-  background: rgba(0, 210, 158, 0.12);
-  color: #008765;
-  border: 1px solid rgba(0, 210, 158, 0.45);
+  background: rgba(124, 58, 237, 0.1);
+  color: #7c3aed;
+  border: 1px solid rgba(124, 58, 237, 0.3);
 }
 
 .citation-pill:hover {
-  background: rgba(0, 210, 158, 0.25);
-  border-color: rgba(0, 210, 158, 0.7);
+  background: rgba(124, 58, 237, 0.2);
+  border-color: rgba(124, 58, 237, 0.6);
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 210, 158, 0.2);
 }
 
-/* Pulse visualizer animation for recording microphone */
+/* Pulse visualizer animation */
 @keyframes audioPulse {
   0% {
     transform: scale(1);
@@ -154,4 +188,39 @@ body.light-theme {
 
 .mic-recording {
   animation: audioPulse 1.5s infinite;
+}
+
+.score-circle {
+  stroke-dasharray: 251.2;
+  transition: stroke-dashoffset 1s ease-out;
+}
+
+/* Animated Sleeping Illustration */
+@keyframes floatSleep {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.015);
+  }
+}
+
+.animate-sleep-float {
+  animation: floatSleep 4s ease-in-out infinite;
+}
+
+/* Animated Neural Brain Graphic */
+@keyframes floatBrain {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+    filter: drop-shadow(0 0 10px rgba(124, 58, 237, 0.45)) drop-shadow(0 0 18px rgba(56, 189, 248, 0.25));
+  }
+  50% {
+    transform: translateY(-5px) scale(1.03);
+    filter: drop-shadow(0 0 18px rgba(139, 92, 246, 0.75)) drop-shadow(0 0 28px rgba(56, 189, 248, 0.5));
+  }
+}
+
+.animate-brain-pulse {
+  animation: floatBrain 3.5s ease-in-out infinite;
 }

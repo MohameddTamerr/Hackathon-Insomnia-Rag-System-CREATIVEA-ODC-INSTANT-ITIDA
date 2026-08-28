@@ -34,11 +34,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         question,
         answer: isAr
-          ? `⚠️ **خارج نطاق التخصص السريري (Out of Scope)**\n\n` +
+          ? `**خارج نطاق التخصص السريري (Out of Scope)**\n\n` +
             `عذراً، هذا الاستفسار يقع خارج نطاق اختصاص المساعد السريري **سومنوس (Somnus)**.\n\n` +
             `• **نطاق اختصاص النظام**: مساعد سومنوس متخصص حصرياً في **الدلائل الإرشادية السريرية للأرق واضطرابات النوم (AASM و VA/DoD 2025)** مثل العلاج السلوكي المعرفي (CBT-I)، الأدوية المنومة، ومعايير تشخيص اضطرابات النوم.\n` +
             `• **توجيه سريري**: للحصول على معلومات دقيقة وموثوقة حول هذا الموضوع، يُرجى استشارة الطبيب المختص أو المراجع الطبية المعتمدة في هذا التخصص.`
-          : `⚠️ **Out of Scope / Insufficient Evidence Refusal**\n\n` +
+          : `**Out of Scope / Insufficient Evidence Refusal**\n\n` +
             `The requested question is outside the specialized domain of **Somnus**.\n\n` +
             `• **System Scope**: Somnus specializes exclusively in **Insomnia and Sleep Disorders Clinical Practice Guidelines (AASM & VA/DoD 2025)**, covering CBT-I protocols, sleep pharmacotherapy, and diagnostic criteria for sleep disorders.\n` +
             `• **Clinical Advisory**: For medical advice on this topic, please consult a qualified physician or relevant clinical specialist.`,
@@ -64,18 +64,20 @@ export async function POST(req: NextRequest) {
 
       if (response.ok) {
         const data = await response.json();
+        if (data && data.answer) {
+          const cleanAnswer = data.answer.replace(/[\uD83C-\uDBFF\uDC00-\uDFFF]|[🎯🔬📚🛡️⚠️👋💡•🚨]/g, "");
+          return NextResponse.json({ ...data, answer: cleanAnswer.trim() });
+        }
         return NextResponse.json(data);
       }
-    } catch (e) {
-      // Fallback
-    }
+    } catch (e) {}
 
-    // In-scope fallback
+    // In-scope fallback without emojis
     if (isAr) {
       return NextResponse.json({
         question,
-        answer: `🎯 **التوصية السريرية (Clinical Recommendation)**:\n` +
-          `وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025:\n` +
+        answer: `**التوصية السريرية المعتمدة (Clinical Recommendation):**\n\n` +
+          `وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025:\n\n` +
           `يُعد **العلاج السلوكي المعرفي للأرق (CBT-I)** هو خط العلاج الأول والموصى به بقوة (Strong Recommendation) لعلاج الأرق المزمن لدى البالغين.\n\n` +
           `المكونات الأساسية لـ CBT-I تشمل:\n` +
           `1. **التحكم بالمثيرات (Stimulus Control)**: كسر الارتباط بين الفراش والاستيقاظ.\n` +
@@ -83,11 +85,11 @@ export async function POST(req: NextRequest) {
           `3. **العلاج المعرفي (Cognitive Therapy)**: تصحيح الأفكار الخاطئة حول النوم.\n` +
           `4. **تقنيات الاسترخاء (Relaxation)**: خفض الاستثارة الفسيولوجية.\n` +
           `5. **نظافة النوم (Sleep Hygiene)**: تدابير داعمة (لا تُستخدم كعلاج وحيد).\n\n` +
-          `📚 **المراجع والمصادر (Citations & Traceability)**:\n` +
+          `**المراجع والمصادر السريرية (Citations & Traceability):**\n` +
           `- **AASM Behavioral Insomnia Guideline** | الصفحة 6 (توصية قوية)\n` +
           `- **VA DoD 2025 Insomnia Guideline** | الصفحة 35\n\n` +
-          `🛡️ **درجة الثقة**: عالية (High)\n` +
-          `⚠️ **إخلاء المسؤولية**: للاسترشاد الطبي بناءً على الدلائل السريرية المعتمدة.`,
+          `**درجة الثقة وقوة الدليل السريري:** عالية (High)\n` +
+          `**إخلاء المسؤولية السريرية:** للاسترشاد الطبي بناءً على الدلائل السريرية المعتمدة.`,
         confidence: "HIGH",
         evidence: INITIAL_EVIDENCE_MAP["default"] || [],
       });
@@ -95,13 +97,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       question,
-      answer: `🎯 **Clinical Recommendation**:\n` +
+      answer: `**Clinical Recommendation:**\n\n` +
         `According to the AASM Guidelines and VA/DoD 2025 Guidelines, multicomponent **Cognitive Behavioral Therapy for Insomnia (CBT-I)** is the standard first-line treatment for chronic insomnia disorder.\n\n` +
-        `📚 **Citations & Traceability**:\n` +
+        `**Citations & Traceability:**\n` +
         `- **AASM Behavioral Insomnia Guideline** | Page 6\n` +
         `- **VA DoD 2025 Insomnia Guideline** | Page 35\n\n` +
-        `🛡️ **Confidence & Evidence Strength**: High\n` +
-        `⚠️ **Clinical Disclaimer**: Official guideline decision support.`,
+        `**Confidence & Evidence Strength:** High\n` +
+        `**Clinical Disclaimer:** Official guideline decision support.`,
       confidence: "HIGH",
       evidence: INITIAL_EVIDENCE_MAP["default"] || [],
     });

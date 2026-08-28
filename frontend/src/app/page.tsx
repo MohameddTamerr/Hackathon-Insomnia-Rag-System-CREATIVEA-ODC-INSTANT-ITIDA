@@ -3,12 +3,12 @@
 import React, { useState, useEffect } from "react";
 import { LoginPage } from "../components/LoginPage";
 import { AdminPortalView } from "../components/AdminPortalView";
-import { RailSidebar } from "../components/RailSidebar";
 import { Sidebar } from "../components/Sidebar";
 import { Header } from "../components/Header";
 import { ChatArea } from "../components/ChatArea";
 import { ChatInput } from "../components/ChatInput";
 import { SourceInspector } from "../components/SourceInspector";
+import { LiveVoiceModal } from "../components/LiveVoiceModal";
 import { EmergencyProtocolModal } from "../components/EmergencyProtocolModal";
 import { PatientFilesModal } from "../components/PatientFilesModal";
 import { ProtocolBuilderModal } from "../components/ProtocolBuilderModal";
@@ -26,34 +26,96 @@ import {
   getStoredMessages,
   saveStoredMessage,
   signOutUser,
-  isSupabaseConfigured,
-  supabase,
 } from "../lib/supabaseClient";
 
+const DEFAULT_CONV_ID = "default-cbti-treatment";
+
+const INITIAL_CONVERSATION: Conversation = {
+  id: DEFAULT_CONV_ID,
+  title: "First-line treatments for chronic insomnia",
+  created_at: new Date().toISOString(),
+};
+
+const INITIAL_MESSAGES: Message[] = [
+  {
+    id: "msg-user-1",
+    conversation_id: DEFAULT_CONV_ID,
+    sender: "user",
+    content: "What are the first-line treatments for chronic insomnia?",
+    text: "What are the first-line treatments for chronic insomnia?",
+    created_at: new Date(Date.now() - 60000).toISOString(),
+  },
+  {
+    id: "msg-bot-1",
+    conversation_id: DEFAULT_CONV_ID,
+    sender: "assistant",
+    content: "**Clinical Recommendation:**\n\nAccording to the American Academy of Sleep Medicine (AASM) and VA/DoD 2025 Clinical Practice Guidelines, **Multicomponent Cognitive Behavioral Therapy for Insomnia (CBT-I)** is strongly recommended as the primary first-line intervention for chronic insomnia in adults.\n\n**Citations & Traceability:**\n- American Academy of Sleep Medicine Guidelines (2017) | Page 23\n- VA/DoD Clinical Practice Guideline for Chronic Insomnia Disorder (2020) | Page 15\n\n**Confidence & Evidence Strength:** High (Strong Consensus)\n**Clinical Disclaimer:** AI decision support grounded in official clinical practice guidelines.",
+    text: "**Clinical Recommendation:**\n\nAccording to the American Academy of Sleep Medicine (AASM) and VA/DoD 2025 Clinical Practice Guidelines, **Multicomponent Cognitive Behavioral Therapy for Insomnia (CBT-I)** is strongly recommended as the primary first-line intervention for chronic insomnia in adults.\n\n**Citations & Traceability:**\n- American Academy of Sleep Medicine Guidelines (2017) | Page 23\n- VA/DoD Clinical Practice Guideline for Chronic Insomnia Disorder (2020) | Page 15\n\n**Confidence & Evidence Strength:** High (Strong Consensus)\n**Clinical Disclaimer:** AI decision support grounded in official clinical practice guidelines.",
+    confidence: "HIGH",
+    evidence: [
+      {
+        source: "American Academy of Sleep Medicine Guidelines (2017)",
+        page: 23,
+        section: "First-Line Interventions",
+        text: "CBT-I is strongly recommended as the primary initial treatment for chronic insomnia in adults.",
+        chunk_id: "aasm-p23",
+      },
+      {
+        source: "VA/DoD Clinical Practice Guideline for the Management of Chronic Insomnia Disorder (2020)",
+        page: 15,
+        section: "CBT-I Multicomponent Protocol",
+        text: "Strong recommendation for CBT-I before or concurrent with pharmacotherapy.",
+        chunk_id: "vadod-p15",
+      },
+      {
+        source: "NICE Guideline NG88: Sleep problems - assessment and management (2019)",
+        page: 28,
+        section: "Sleep Hygiene & Behavioral Therapy",
+        text: "Structured sleep restriction, stimulus control, and sleep hygiene education.",
+        chunk_id: "nice-p28",
+      },
+    ],
+    created_at: new Date().toISOString(),
+  },
+];
+
 export default function SomnusDashboard() {
-  const [mounted, setMounted] = useState(false);
   const [lang, setLang] = useState<"en" | "ar">("en");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [activeNav, setActiveNav] = useState<"chats" | "protocolBuilder" | "clinicalTrials" | "knowledgeBase" | "smartwatch">("chats");
-  
-  // Authentication & Role View Routing
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<string>("user");
+  const [activeNav, setActiveNav] = useState<string>("chats");
+
+  // Authentication State
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
+  const [userEmail, setUserEmail] = useState<string | null>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("somnus_user_email") || "patient@somnus.health";
+    }
+    return "patient@somnus.health";
+  });
+  const [userRole, setUserRole] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      const savedEmail = localStorage.getItem("somnus_user_email");
+      if (savedEmail && (savedEmail === "easyyapp@gmail.com" || savedEmail.includes("owner"))) return "owner";
+      return localStorage.getItem("somnus_user_role") || "user";
+    }
+    return "user";
+  });
   const [activePortalView, setActivePortalView] = useState<"admin_dashboard" | "chatbot">("chatbot");
   const [topK, setTopK] = useState<number>(3);
 
-  // Chatbot State
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeConvId, setActiveConvId] = useState<string>("");
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Chat State
+  const [conversations, setConversations] = useState<Conversation[]>([INITIAL_CONVERSATION]);
+  const [activeConvId, setActiveConvId] = useState<string>(DEFAULT_CONV_ID);
+  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
   // Inspector & Modals
-  const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(true);
-  const [activeEvidence, setActiveEvidence] = useState<EvidenceItem[]>([]);
-  const [highlightedChunkId, setHighlightedChunkId] = useState<string | undefined>(undefined);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
+  const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(false);
+  const [activeEvidence, setActiveEvidence] = useState<EvidenceItem[]>(INITIAL_MESSAGES[1].evidence || []);
+  const [highlightedChunkId, setHighlightedChunkId] = useState<string | undefined>("aasm-p23");
 
+  const [isLiveVoiceOpen, setIsLiveVoiceOpen] = useState<boolean>(false);
   const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState(false);
   const [isPatientFilesOpen, setIsPatientFilesOpen] = useState(false);
   const [isSmartWatchOpen, setIsSmartWatchOpen] = useState(false);
@@ -64,13 +126,16 @@ export default function SomnusDashboard() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
 
-  // Toggle Theme Handler
   const handleToggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
     if (typeof window !== "undefined") {
       localStorage.setItem("somnus_theme", nextTheme);
-      document.body.classList.toggle("light-theme", nextTheme === "light");
+      if (nextTheme === "light") {
+        document.body.classList.add("light-theme");
+      } else {
+        document.body.classList.remove("light-theme");
+      }
     }
   };
 
@@ -87,77 +152,69 @@ export default function SomnusDashboard() {
     });
   }
 
-  // 1. Initial Mount & Session Check
   useEffect(() => {
-    setMounted(true);
-
     const savedTheme = (localStorage.getItem("somnus_theme") as "dark" | "light") || "dark";
     setTheme(savedTheme);
-    document.body.classList.toggle("light-theme", savedTheme === "light");
-
-    const savedEmail = localStorage.getItem("somnus_user_email");
-    const savedRole = localStorage.getItem("somnus_user_role");
-
-    if (savedEmail) {
-      const emailClean = savedEmail.trim().toLowerCase();
-      setUserEmail(emailClean);
-      const role = emailClean === "easyyapp@gmail.com" || emailClean.includes("owner") ? "owner" : (savedRole || "user");
-      setUserRole(role);
-      setIsAuthenticated(true);
-      if (role === "owner" || role === "admin") {
-        setActivePortalView("admin_dashboard");
-      } else {
-        setActivePortalView("chatbot");
-      }
-      loadUserData(emailClean);
+    if (savedTheme === "light") {
+      document.body.classList.add("light-theme");
+    } else {
+      document.body.classList.remove("light-theme");
     }
+
+    const savedEmail = localStorage.getItem("somnus_user_email") || "patient@somnus.health";
+    const savedRole = localStorage.getItem("somnus_user_role") || "user";
+    const emailClean = savedEmail.trim().toLowerCase();
+    setUserEmail(emailClean);
+    const role = emailClean === "easyyapp@gmail.com" || emailClean.includes("owner") ? "owner" : (savedRole || "user");
+    setUserRole(role);
+    setIsAuthenticated(true);
+    loadUserData(emailClean);
   }, []);
 
   const loadUserData = async (targetEmail?: string) => {
-    const activeEmail = (targetEmail || userEmail || localStorage.getItem("somnus_user_email") || "guest").toLowerCase();
+    const activeEmail = (targetEmail || userEmail || "malak@somnus.health").toLowerCase();
     const convList = await getStoredConversations(activeEmail);
-    setConversations(convList);
-    if (convList.length > 0) {
+
+    if (convList && convList.length > 0) {
+      setConversations(convList);
       const firstId = convList[0].id;
       setActiveConvId(firstId);
       const msgs = await getStoredMessages(firstId, activeEmail);
-      setMessages(msgs);
-      const lastBotMsg = [...msgs].reverse().find((m) => m.sender === "assistant");
-      if (lastBotMsg && lastBotMsg.evidence) {
-        setActiveEvidence(lastBotMsg.evidence);
-        setHighlightedChunkId(lastBotMsg.evidence[0]?.chunk_id);
-      } else {
-        setActiveEvidence([]);
+      if (msgs && msgs.length > 0) {
+        setMessages(msgs);
+        const lastBotMsg = [...msgs].reverse().find((m) => m.sender === "assistant");
+        if (lastBotMsg && lastBotMsg.evidence) {
+          setActiveEvidence(lastBotMsg.evidence);
+          setHighlightedChunkId(lastBotMsg.evidence[0]?.chunk_id);
+        }
+      } else if (firstId === DEFAULT_CONV_ID) {
+        setMessages(INITIAL_MESSAGES);
+        for (const m of INITIAL_MESSAGES) {
+          await saveStoredMessage(m, activeEmail);
+        }
       }
     } else {
-      const newId = generateUUID();
-      setActiveConvId(newId);
-      setMessages([]);
-      setActiveEvidence([]);
+      // Seed initial conversation
+      await saveConversation(INITIAL_CONVERSATION, activeEmail);
+      for (const m of INITIAL_MESSAGES) {
+        await saveStoredMessage(m, activeEmail);
+      }
+      setConversations([INITIAL_CONVERSATION]);
+      setActiveConvId(DEFAULT_CONV_ID);
+      setMessages(INITIAL_MESSAGES);
     }
   };
 
   const handleLoginSuccess = (email: string, role: string) => {
     const emailClean = email.trim().toLowerCase();
     const finalRole = emailClean === "easyyapp@gmail.com" || emailClean.includes("owner") ? "owner" : role;
-    
-    // Clear previous session memory completely
-    setConversations([]);
-    setMessages([]);
-    setActiveEvidence([]);
-    setActiveConvId(generateUUID());
 
     setUserEmail(emailClean);
     setUserRole(finalRole);
     setIsAuthenticated(true);
     localStorage.setItem("somnus_user_email", emailClean);
     localStorage.setItem("somnus_user_role", finalRole);
-
-    if (finalRole === "owner" || finalRole === "admin") {
-      setActivePortalView("admin_dashboard");
-    } else {
-      setActivePortalView("chatbot");
-    }
+    setActivePortalView("chatbot");
     loadUserData(emailClean);
   };
 
@@ -168,7 +225,6 @@ export default function SomnusDashboard() {
     setUserEmail(null);
     setUserRole("user");
     setIsAuthenticated(false);
-    setActivePortalView("chatbot");
     setConversations([]);
     setMessages([]);
     setActiveConvId("");
@@ -177,10 +233,10 @@ export default function SomnusDashboard() {
 
   const handleSelectConversation = async (id: string) => {
     setActiveConvId(id);
-    const activeEmail = (userEmail || localStorage.getItem("somnus_user_email") || "guest").toLowerCase();
+    const activeEmail = (userEmail || "malak@somnus.health").toLowerCase();
     const msgs = await getStoredMessages(id, activeEmail);
-    setMessages(msgs);
-    if (msgs.length > 0) {
+    if (msgs && msgs.length > 0) {
+      setMessages(msgs);
       const lastBotMsg = [...msgs].reverse().find((m) => m.sender === "assistant");
       if (lastBotMsg && lastBotMsg.evidence) {
         setActiveEvidence(lastBotMsg.evidence);
@@ -188,19 +244,24 @@ export default function SomnusDashboard() {
       } else {
         setActiveEvidence([]);
       }
+    } else if (id === DEFAULT_CONV_ID) {
+      setMessages(INITIAL_MESSAGES);
     } else {
+      setMessages([]);
       setActiveEvidence([]);
     }
   };
 
   const handleNewConsultation = async () => {
     const tempId = generateUUID();
+    const activeEmail = (userEmail || "malak@somnus.health").toLowerCase();
     const newConv: Conversation = {
       id: tempId,
       title: lang === "en" ? "New Consultation" : "استشارة جديدة",
       created_at: new Date().toISOString(),
     };
-    setConversations((prev) => [newConv, ...prev]);
+    await saveConversation(newConv, activeEmail);
+    setConversations((prev) => [newConv, ...prev.filter((c) => c.id !== tempId)]);
     setActiveConvId(tempId);
     setMessages([]);
     setActiveEvidence([]);
@@ -210,22 +271,29 @@ export default function SomnusDashboard() {
     if (!queryText.trim() || isLoading) return;
 
     let targetConvId = activeConvId || generateUUID();
-    const activeEmail = (userEmail || localStorage.getItem("somnus_user_email") || "guest").toLowerCase();
+    const activeEmail = (userEmail || "malak@somnus.health").toLowerCase();
 
-    const title = queryText.length > 36 ? queryText.slice(0, 34) + "..." : queryText;
-    const initialConv: Conversation = {
+    // Check if the current conversation is empty/new and should take this question as its title
+    const activeConv = conversations.find((c) => c.id === targetConvId);
+    const isNewOrEmpty = !activeConv || activeConv.title === "New Consultation" || activeConv.title === "استشارة جديدة" || messages.length === 0;
+
+    const title = isNewOrEmpty
+      ? queryText.length > 36
+        ? queryText.slice(0, 34) + "..."
+        : queryText
+      : activeConv?.title || queryText.slice(0, 34);
+
+    const updatedConv: Conversation = {
       id: targetConvId,
       title,
-      created_at: new Date().toISOString(),
+      created_at: activeConv?.created_at || new Date().toISOString(),
     };
-    
-    const realId = await saveConversation(initialConv, activeEmail);
-    targetConvId = realId;
-    setActiveConvId(realId);
-    
+
+    await saveConversation(updatedConv, activeEmail);
+
     setConversations((prev) => {
-      const existing = prev.filter((c) => c.id !== activeConvId && c.id !== realId);
-      return [{ ...initialConv, id: realId, title }, ...existing];
+      const filtered = prev.filter((c) => c.id !== targetConvId);
+      return [updatedConv, ...filtered];
     });
 
     const userMsg: Message = {
@@ -237,13 +305,18 @@ export default function SomnusDashboard() {
       created_at: new Date().toISOString(),
     };
 
-    const updatedMessages = [...messages, userMsg];
-    setMessages(updatedMessages);
+    setMessages((prev) => [...prev, userMsg]);
     await saveStoredMessage(userMsg, activeEmail);
     setIsLoading(true);
 
+    const startTime = Date.now();
     try {
       const response = await queryClinicalRAG(queryText, userRole === "owner" || userRole === "admin" ? topK : 3);
+
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 700) {
+        await new Promise((resolve) => setTimeout(resolve, 700 - elapsed));
+      }
 
       const botMsg: Message = {
         id: generateUUID(),
@@ -274,30 +347,52 @@ export default function SomnusDashboard() {
     }
   };
 
+  const handleLiveVoiceSync = async (userText: string, botText: string, evidence?: any[]) => {
+    let targetConvId = activeConvId || generateUUID();
+    const activeEmail = (userEmail || "malak@somnus.health").toLowerCase();
+
+    const userMsg: Message = {
+      id: generateUUID(),
+      conversation_id: targetConvId,
+      sender: "user",
+      content: userText,
+      text: userText,
+      created_at: new Date(Date.now() - 2000).toISOString(),
+    };
+
+    const botMsg: Message = {
+      id: generateUUID(),
+      conversation_id: targetConvId,
+      sender: "assistant",
+      content: botText,
+      text: botText,
+      confidence: "HIGH",
+      evidence: evidence || [],
+      created_at: new Date().toISOString(),
+    };
+
+    setMessages((prev) => [...prev, userMsg, botMsg]);
+    if (evidence && evidence.length > 0) {
+      setActiveEvidence(evidence);
+      setHighlightedChunkId(evidence[0]?.chunk_id);
+    }
+
+    try {
+      await saveStoredMessage(userMsg, activeEmail);
+      await saveStoredMessage(botMsg, activeEmail);
+    } catch (e) {}
+  };
+
   const handleOpenSourceInspector = (evidence: EvidenceItem[], chunkId?: string) => {
     setActiveEvidence(evidence);
     setHighlightedChunkId(chunkId || evidence[0]?.chunk_id);
     setIsInspectorOpen(true);
   };
 
-  // Prevent SSR Hydration Mismatch
-  if (!mounted) {
-    return (
-      <div className="flex h-screen bg-[#13161f] items-center justify-center text-slate-400 font-mono text-xs">
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin"></div>
-          <span>Loading Somnus Clinical Decision System...</span>
-        </div>
-      </div>
-    );
-  }
-
-  // 1. First Screen: Sign-in Gate
   if (!isAuthenticated || !userEmail) {
     return <LoginPage onLoginSuccess={handleLoginSuccess} lang={lang} />;
   }
 
-  // 2. Executive View for Admin / Owner
   if ((userRole === "owner" || userRole === "admin") && activePortalView === "admin_dashboard") {
     return (
       <AdminPortalView
@@ -317,42 +412,14 @@ export default function SomnusDashboard() {
 
   const activeConv = conversations.find((c) => c.id === activeConvId);
 
-  // 3. Clinical CDS Chatbot Workspace
   return (
     <div
       dir={lang === "ar" ? "rtl" : "ltr"}
-      className={`flex h-screen ${theme === "light" ? "bg-[#f8fafc] text-slate-900 light-theme" : "bg-[#0d101a] text-slate-100"} overflow-hidden font-sans relative`}
+      className={`flex h-screen ${
+        theme === "light" ? "bg-[#f8faff] text-slate-900 light-theme" : "bg-[#0d1021] text-slate-100"
+      } overflow-hidden font-sans relative`}
     >
-      {/* High-Resolution Subtle Ambient Medical Sleep Wave Texture */}
-      <div
-        className={`fixed inset-0 bg-cover bg-center bg-no-repeat pointer-events-none transition-all duration-500 ${
-          theme === "light" ? "opacity-45 mix-blend-multiply" : "opacity-20 mix-blend-screen"
-        }`}
-        style={{
-          backgroundImage: `url('${theme === "light" ? "/medical_sleep_light_mesh.jpg" : "/medical_sleep_mesh.jpg"}')`,
-        }}
-      />
-      {/* 1. Far-Left Slim Navigation Dock / Rail */}
-      <RailSidebar
-        activeNav={activeNav}
-        onSelectNav={(nav) => {
-          setActiveNav(nav);
-          if (nav === "smartwatch") setIsSmartWatchOpen(true);
-          if (nav === "protocolBuilder") setIsProtocolBuilderOpen(true);
-          if (nav === "clinicalTrials") setIsProtocolBuilderOpen(true);
-          if (nav === "knowledgeBase") setIsSettingsModalOpen(true);
-        }}
-        lang={lang}
-        onToggleLang={() => setLang(lang === "en" ? "ar" : "en")}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-        onOpenAuth={() => setIsProfileModalOpen(true)}
-        userEmail={userEmail}
-        userRole={userRole}
-        onOpenAdminDashboard={() => setActivePortalView("admin_dashboard")}
-      />
-
-      {/* 2. Secondary Sidebar: "My Consultations / My Chats" */}
+      {/* 1. Left Unified Sidebar */}
       <Sidebar
         lang={lang}
         conversations={conversations}
@@ -361,22 +428,53 @@ export default function SomnusDashboard() {
         onNewConsultation={handleNewConsultation}
         onOpenPatientFiles={() => setIsPatientFilesOpen(true)}
         onOpenExportModal={() => setIsExportModalOpen(true)}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        activeNav={activeNav}
+        onSelectNav={(nav) => {
+          setActiveNav(nav);
+          if (nav === "sleepTracker") setIsPatientFilesOpen(true);
+          if (nav === "history") setIsPatientFilesOpen(true);
+          if (nav === "saved") setIsExportModalOpen(true);
+          if (nav === "profile") setIsProfileModalOpen(true);
+          if (nav === "settings") setIsSettingsModalOpen(true);
+        }}
+        userEmail={userEmail}
+        userRole={userRole}
+        onOpenAuth={() => setIsProfileModalOpen(true)}
+        onOpenSettings={() => setIsSettingsModalOpen(true)}
+        onOpenAdminDashboard={() => setActivePortalView("admin_dashboard")}
+        onSignOut={handleSignOut}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
 
-      {/* 3. Center Main Chat Stream Area */}
-      <div className="flex-1 flex flex-col justify-between bg-[#161922] overflow-hidden relative">
+      {/* 2. Center Main Chat Area */}
+      <div
+        className={`flex-1 flex flex-col justify-between overflow-hidden relative border-x transition-colors ${
+          theme === "light"
+            ? "bg-[#fafbff] border-[#eef1f6]"
+            : "bg-[#13152c]/60 border-[#22254a]/40 backdrop-blur-md"
+        }`}
+      >
         {/* Top Header */}
         <Header
-          title={activeConv?.title || (lang === "en" ? "Clinical Insomnia Consultation" : "استشارة سريرية")}
+          title={activeConv?.title || (lang === "en" ? "Insomnia Consultation" : "استشارة الأرق")}
           lang={lang}
           onToggleLang={() => setLang(lang === "en" ? "ar" : "en")}
           onOpenEmergencyModal={() => setIsEmergencyModalOpen(true)}
           onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
           onToggleInspector={() => setIsInspectorOpen(!isInspectorOpen)}
           isInspectorOpen={isInspectorOpen}
+          userEmail={userEmail}
+          onNewChat={handleNewConsultation}
+          onSignOut={handleSignOut}
+          onOpenLiveVoice={() => setIsLiveVoiceOpen(true)}
+          onToggleMobileSidebar={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
+          theme={theme}
         />
 
-        {/* Chat Stream with Smooth Auto-Scroll */}
+        {/* Chat Stream Area */}
         <ChatArea
           lang={lang}
           messages={messages}
@@ -388,6 +486,8 @@ export default function SomnusDashboard() {
               if (lastUserMsg) handleSendMessage(lastUserMsg.text);
             }
           }}
+          onSendMessage={handleSendMessage}
+          theme={theme}
         />
 
         {/* Floating Chat Input Bar */}
@@ -395,19 +495,32 @@ export default function SomnusDashboard() {
           lang={lang}
           onSendMessage={handleSendMessage}
           isLoading={isLoading}
+          onOpenLiveVoice={() => setIsLiveVoiceOpen(true)}
+          theme={theme}
         />
       </div>
 
-      {/* 4. Right Slide-Over Source Inspector */}
+      {/* 3. Right Widgets Panel */}
       <SourceInspector
         lang={lang}
         isOpen={isInspectorOpen}
         onClose={() => setIsInspectorOpen(false)}
         evidence={activeEvidence}
         highlightedChunkId={highlightedChunkId}
+        onOpenSleepModal={() => setIsPatientFilesOpen(true)}
+        onOpenAboutModal={() => setIsSettingsModalOpen(true)}
+        theme={theme}
       />
 
-      {/* 5. Modals & Admin Dashboard */}
+      {/* Live Voice Chat Modal */}
+      <LiveVoiceModal
+        isOpen={isLiveVoiceOpen}
+        onClose={() => setIsLiveVoiceOpen(false)}
+        onSendToChat={handleLiveVoiceSync}
+        lang={lang}
+      />
+
+      {/* Other Modals */}
       <AdminDashboardModal
         isOpen={isAdminDashboardOpen}
         onClose={() => setIsAdminDashboardOpen(false)}
@@ -430,7 +543,7 @@ export default function SomnusDashboard() {
       <SmartWatchModal
         isOpen={isSmartWatchOpen}
         onClose={() => setIsSmartWatchOpen(false)}
-        userEmail={userEmail || "patient@care.com"}
+        userEmail={userEmail || "malak@somnus.health"}
         onSendToChat={handleSendMessage}
       />
 
@@ -443,7 +556,7 @@ export default function SomnusDashboard() {
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         messages={messages}
-        sessionTitle={activeConv?.title || "Clinical Consultation"}
+        sessionTitle={activeConv?.title || "Insomnia Consultation"}
       />
 
       <SettingsModal
@@ -467,6 +580,7 @@ export default function SomnusDashboard() {
             localStorage.setItem("somnus_user_role", assignedRole);
           }
           setIsAuthModalOpen(false);
+          loadUserData(email);
         }}
       />
 
