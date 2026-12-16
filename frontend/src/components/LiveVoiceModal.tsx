@@ -211,244 +211,139 @@ export const LiveVoiceModal: React.FC<LiveVoiceModalProps> = ({
 
   if (!isOpen) return null;
 
+  const statusLabel =
+    voiceState === "listening"
+      ? activeLang === "en"
+        ? "Listening, speak or tap a question"
+        : "جاري الاستماع، تحدث أو اختر سؤالاً"
+      : voiceState === "thinking"
+      ? activeLang === "en"
+        ? "Retrieving evidence"
+        : "جاري استرجاع الأدلة"
+      : voiceState === "speaking"
+      ? activeLang === "en"
+        ? "Speaking, tap the dial to interrupt"
+        : "يتحدث، انقر للمقاطعة"
+      : activeLang === "en"
+      ? "Idle, microphone muted"
+      : "صامت";
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 select-none bg-[#050714]/95 backdrop-blur-3xl animate-in fade-in duration-300"
+      className="lv-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* Immersive Dynamic Ambient Aura */}
-      <div
-        className={`absolute w-[500px] h-[500px] rounded-full blur-[120px] pointer-events-none transition-all duration-1000 ${
-          voiceState === "listening"
-            ? "bg-emerald-600/20 top-1/3 left-1/3"
-            : voiceState === "speaking"
-            ? "bg-purple-600/25 bottom-1/4 right-1/3 scale-125"
-            : voiceState === "thinking"
-            ? "bg-cyan-500/20 top-1/4 right-1/4"
-            : "bg-violet-600/15"
-        }`}
-      />
-
-      {/* Main Container */}
-      <div
-        className="relative w-full max-w-lg bg-[#0e1028]/85 border border-[#282d60] rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-between min-h-[600px] shadow-[0_0_50px_rgba(124,58,237,0.25)] backdrop-blur-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Bar */}
-        <div className="w-full flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-violet-600 to-purple-600 text-white flex items-center justify-center shadow-lg shadow-violet-500/30">
-              <Radio className="w-4 h-4 animate-pulse text-emerald-300" />
+      <div className="lv-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="lv-top">
+          <div className="lv-top-left">
+            <div className="lv-mark">
+              <Radio size={15} />
             </div>
             <div>
-              <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
+              <h3 className="lv-title">
                 Somnus Live
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    voiceState === "listening"
-                      ? "bg-emerald-400 animate-ping"
-                      : voiceState === "speaking"
-                      ? "bg-purple-400 animate-pulse"
-                      : "bg-cyan-400"
-                  }`}
-                />
+                <span className={`lv-dot ${voiceState === "listening" ? "is-live" : voiceState === "speaking" ? "is-speak" : ""}`} />
               </h3>
-              <p className="text-[11px] text-slate-400 font-mono">
-                {activeLang === "en" ? "Real-time Voice Conversation" : "محادثة صوتية فورية مباشرة"}
+              <p className="lv-sub">
+                {activeLang === "en" ? "Real-time voice conversation" : "محادثة صوتية فورية"}
               </p>
             </div>
           </div>
 
-          {/* Lang & Close */}
-          <div className="flex items-center gap-2">
+          <div className="lv-top-right">
             <button
-              onClick={() => {
-                const nextLang = activeLang === "en" ? "ar" : "en";
-                setActiveLang(nextLang);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-[#1a1d47] text-violet-200 border border-violet-500/30 text-xs font-bold hover:bg-[#252a66] transition-colors"
+              className="lv-ghost"
+              onClick={() => setActiveLang(activeLang === "en" ? "ar" : "en")}
             >
               {activeLang === "en" ? "العربية" : "English"}
             </button>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-xl bg-[#16183b] text-slate-400 hover:text-white hover:bg-[#212457] transition-colors"
-              title="Close (ESC)"
-            >
-              <X className="w-4 h-4" />
+            <button className="lv-icon" onClick={onClose} title="Close">
+              <X size={14} />
             </button>
           </div>
         </div>
 
-        {/* Center Futuristic Voice Orb & Audio Frequency Wave Visualizer */}
-        <div
-          className="flex flex-col items-center justify-center my-6 relative cursor-pointer group"
-          onClick={voiceState === "speaking" ? handleInterrupt : undefined}
-          title={voiceState === "speaking" ? "Click orb to interrupt & talk" : undefined}
-        >
-          {/* Multi-layer Organic Ripple Rings */}
+        <div className="lv-center">
           <div
-            className={`absolute w-64 h-64 rounded-full border transition-all duration-700 ${
-              voiceState === "listening"
-                ? "scale-125 opacity-70 border-emerald-500/40 animate-ping"
-                : voiceState === "speaking"
-                ? "scale-140 opacity-80 border-purple-400/50 animate-pulse"
-                : voiceState === "thinking"
-                ? "scale-110 opacity-60 border-cyan-400/40 animate-spin"
-                : "scale-100 opacity-20 border-violet-500/20"
-            }`}
-          />
-
-          <div
-            className={`absolute w-52 h-52 rounded-full border transition-all duration-500 ${
-              voiceState === "listening" || voiceState === "speaking"
-                ? "scale-115 opacity-70 border-indigo-400/50"
-                : "scale-90 opacity-10 border-transparent"
-            }`}
-          />
-
-          {/* Central Glowing Liquid Orb */}
-          <div
-            className={`w-40 h-40 rounded-full flex items-center justify-center transition-all duration-500 shadow-2xl relative overflow-hidden ${
-              voiceState === "listening"
-                ? "bg-gradient-to-tr from-emerald-600 via-indigo-600 to-violet-600 shadow-emerald-500/50 scale-105"
-                : voiceState === "speaking"
-                ? "bg-gradient-to-tr from-violet-600 via-purple-600 to-pink-500 shadow-purple-500/70 scale-110 animate-pulse"
-                : voiceState === "thinking"
-                ? "bg-gradient-to-tr from-cyan-600 via-violet-600 to-indigo-600 shadow-cyan-500/50 animate-spin"
-                : "bg-gradient-to-tr from-slate-800 to-[#181a38] shadow-black/40 scale-95"
-            }`}
+            className={`lv-dial ${voiceState}`}
+            onClick={voiceState === "speaking" ? handleInterrupt : undefined}
+            title={voiceState === "speaking" ? "Interrupt" : undefined}
           >
-            {/* Shimmer Light Reflection */}
-            <div className="absolute inset-0 bg-white/15 rounded-full blur-md" />
-
-            {/* Audio Waveform Bars when speaking or listening */}
-            {voiceState === "speaking" ? (
-              <div className="flex items-center gap-1.5 z-10">
-                <span className="w-1.5 h-6 bg-white rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                <span className="w-1.5 h-10 bg-white rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                <span className="w-1.5 h-14 bg-white rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
-                <span className="w-1.5 h-10 bg-white rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                <span className="w-1.5 h-6 bg-white rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-              </div>
-            ) : voiceState === "listening" ? (
-              <div className="flex flex-col items-center z-10">
-                <Mic className="w-12 h-12 text-white animate-pulse" />
-              </div>
-            ) : voiceState === "thinking" ? (
-              <Sparkles className="w-12 h-12 text-cyan-200 animate-pulse z-10" />
-            ) : (
-              <MicOff className="w-10 h-10 text-slate-400 z-10" />
-            )}
+            <span className="lv-ring" />
+            <span className="lv-ring is-inner" />
+            <span className="lv-core">
+              {voiceState === "speaking" ? (
+                <span className="lv-wave">
+                  <i style={{ height: 12 }} />
+                  <i style={{ height: 22 }} />
+                  <i style={{ height: 30 }} />
+                  <i style={{ height: 22 }} />
+                  <i style={{ height: 12 }} />
+                </span>
+              ) : voiceState === "thinking" ? (
+                <Sparkles size={22} />
+              ) : voiceState === "listening" ? (
+                <Mic size={22} />
+              ) : (
+                <MicOff size={20} />
+              )}
+            </span>
           </div>
 
-          {/* Glowing Status Pill */}
-          <div className="mt-6 px-4 py-1.5 rounded-full text-xs font-bold bg-[#14173d] border border-[#2b3070] text-violet-200 flex items-center gap-2 shadow-lg">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                voiceState === "listening"
-                  ? "bg-emerald-400 animate-ping"
-                  : voiceState === "speaking"
-                  ? "bg-purple-400 animate-pulse"
-                  : voiceState === "thinking"
-                  ? "bg-cyan-400 animate-spin"
-                  : "bg-slate-500"
-              }`}
-            />
-            <span>
-              {voiceState === "listening"
-                ? activeLang === "en"
-                  ? "🎙️ Listening... (Speak or tap a question)"
-                  : "🎙️ جاري الاستماع... (تحدث أو اختر سؤالاً)"
-                : voiceState === "thinking"
-                ? activeLang === "en"
-                  ? "⚡ Instant clinical reasoning..."
-                  : "⚡ استخراج الأدلة السريرية فوراً..."
-                : voiceState === "speaking"
-                ? activeLang === "en"
-                  ? "🔊 Somnus speaking (Click orb to interrupt)"
-                  : "🔊 سومنوس يتحدث (انقر للمقاطعة)"
-                : activeLang === "en"
-                ? "Muted / Idle"
-                : "صامت"}
-            </span>
+          <div className="lv-status">
+            <span className={`lv-dot ${voiceState === "listening" ? "is-live" : ""}`} />
+            <span>{statusLabel}</span>
           </div>
         </div>
 
-        {/* Live Subtitles / Caption Card */}
-        <div className="w-full bg-[#080a1c]/90 border border-[#1e2350] rounded-2xl p-4 text-center min-h-[85px] flex items-center justify-center shadow-inner">
+        <div className="lv-transcript">
           {transcript || assistantReply ? (
-            <p className="text-xs text-slate-200 leading-relaxed font-medium line-clamp-3">
+            <p>
               {assistantReply
-                ? assistantReply.replace(/[*_#`🎯🔬📚🛡️⚠️💡]/g, "").slice(0, 190) + "..."
+                ? assistantReply.replace(/[*_#`]/g, "").slice(0, 190) + "..."
                 : `"${transcript}"`}
             </p>
           ) : (
-            <p className="text-xs text-slate-400 italic">
+            <p className="is-placeholder">
               {activeLang === "en"
-                ? "Speak naturally into your mic, or tap a question below to hear Somnus reply instantly!"
-                : "تحدث بشكل طبيعي، أو اضغط على أي سؤال لسماع إجابة سومنوس في نفس اللحظة!"}
+                ? "Speak into your mic, or pick a question below to hear the answer."
+                : "تحدث في الميكروفون، أو اختر سؤالاً لسماع الإجابة."}
             </p>
           )}
         </div>
 
-        {/* Instant Question Chips (Zero Latency Trigger) */}
-        <div className="w-full mt-3 flex flex-wrap gap-2 justify-center">
+        <div className="lv-chips">
           {quickPrompts.slice(0, 3).map((prompt, idx) => (
-            <button
-              key={idx}
-              onClick={() => handleProcessVoiceQuery(prompt)}
-              className="px-3.5 py-1.5 rounded-full text-[11px] font-semibold bg-[#141738] hover:bg-violet-600 hover:text-white text-violet-300 border border-violet-500/30 transition-all hover:scale-105 active:scale-95 truncate max-w-[260px]"
-            >
+            <button key={idx} className="lv-chip" onClick={() => handleProcessVoiceQuery(prompt)}>
               {prompt}
             </button>
           ))}
         </div>
 
-        {/* Text Input Bar */}
-        <form onSubmit={handleManualSubmit} className="w-full mt-3 flex items-center gap-2">
+        <form onSubmit={handleManualSubmit} className="lv-input-row">
           <input
             type="text"
             value={manualInput}
             onChange={(e) => setManualInput(e.target.value)}
             placeholder={
-              activeLang === "en"
-                ? "Or type question to hear voice answer..."
-                : "أو اكتب سؤالك لسماع الإجابة الصوتية فوراً..."
+              activeLang === "en" ? "Type a question to hear the answer" : "اكتب سؤالاً لسماع الإجابة"
             }
-            className="flex-1 px-4 py-2.5 rounded-xl bg-[#080a1c] border border-[#232754] text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-violet-500"
+            className="lv-input"
           />
-          <button
-            type="submit"
-            disabled={!manualInput.trim()}
-            className="px-3.5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs transition-all disabled:opacity-40"
-          >
-            <Send className="w-3.5 h-3.5" />
+          <button type="submit" disabled={!manualInput.trim()} className="lv-send" title="Send">
+            <Send size={13} />
           </button>
         </form>
 
-        {/* Controls */}
-        <div className="w-full flex items-center justify-center gap-4 mt-4">
-          <button
-            onClick={handleToggleMute}
-            className={`p-3 rounded-2xl border transition-all ${
-              isMuted
-                ? "bg-red-500/20 text-red-400 border-red-500/40 shadow-lg shadow-red-500/20"
-                : "bg-[#181b42] text-slate-200 border-[#2b306b] hover:bg-[#22275e]"
-            }`}
-            title={isMuted ? "Unmute Mic" : "Mute Mic"}
-          >
-            {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+        <div className="lv-controls">
+          <button className={`lv-icon ${isMuted ? "is-warn" : ""}`} onClick={handleToggleMute} title={isMuted ? "Unmute" : "Mute"}>
+            {isMuted ? <MicOff size={16} /> : <Mic size={16} />}
           </button>
-
-          <button
-            onClick={onClose}
-            className="px-6 py-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-red-600/30 transition-all hover:scale-105 active:scale-95"
-          >
-            <PhoneOff className="w-4 h-4" />
-            <span>{activeLang === "en" ? "End Voice Chat" : "إنهاء المحادثة"}</span>
+          <button className="lv-end" onClick={onClose}>
+            <PhoneOff size={13} />
+            <span>{activeLang === "en" ? "End voice chat" : "إنهاء المحادثة"}</span>
           </button>
         </div>
       </div>

@@ -10,15 +10,7 @@ import {
   RotateCcw,
   ThumbsUp,
   ThumbsDown,
-  ChevronUp,
-  ChevronDown,
-  User,
   Shield,
-  FileText,
-  AlertTriangle,
-  BookOpen,
-  Moon,
-  Sparkle
 } from "lucide-react";
 import { Message, EvidenceItem } from "@/lib/types";
 import { speakText } from "@/lib/speech";
@@ -37,135 +29,156 @@ function isArabicText(text: string): boolean {
   return /[\u0600-\u06FF]/.test(text || "");
 }
 
-// Clean and parse inline text (bold, italic, citations)
-function renderInlineText(
+function findEvidenceIndex(label: string, evidence?: EvidenceItem[]): number {
+  if (!evidence || evidence.length === 0) return -1;
+
+  const pageMatch = label.match(/(?:Page|p\.)\s*(\d+)/i) || label.match(/\|\s*(\d+)\s*$/);
+  if (pageMatch) {
+    const byPage = evidence.findIndex((e) => String(e.page) === pageMatch[1]);
+    if (byPage >= 0) return byPage;
+  }
+
+  const head = label.split(/[|·(]/)[0].trim().toLowerCase();
+  const direct = evidence.findIndex((e) => head.length > 4 && e.source.toLowerCase().includes(head));
+  if (direct >= 0) return direct;
+
+  // token overlap: the answer often shortens the guideline title
+  const tokens = head.split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+  let best = -1;
+  let bestScore = 0;
+  evidence.forEach((e, i) => {
+    const src = e.source.toLowerCase();
+    const score = tokens.filter((w) => src.includes(w)).length;
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return bestScore >= 3 ? best : -1;
+}
+
+function renderInline(
   text: string,
   evidence?: EvidenceItem[],
-  onOpenSourceInspector?: (evidence: EvidenceItem[], activeChunkId?: string) => void,
-  isLight?: boolean
-) {
-  const parts = text.split(/(\[[^\]]+·[^\]]+\]|\[\+\]|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
-
-  return parts.map((part, index) => {
+  onOpen?: (evidence: EvidenceItem[], chunkId?: string) => void
+): React.ReactNode[] {
+  const parts = text.split(/(\[[^\]]+\]|\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, i) => {
     if (!part) return null;
 
-    if (part.startsWith("[") && part.endsWith("]") && (part.includes("·") || part.includes("p.") || part.includes("Page") || part.includes("الصفحة"))) {
-      const citationLabel = part.slice(1, -1).trim();
-      const matchedItem = evidence?.find((e) =>
-        citationLabel.toLowerCase().includes(String(e.page)) ||
-        e.source.toLowerCase().includes(citationLabel.split("·")[0].toLowerCase().trim())
-      );
-
+    if (part.startsWith("[") && part.endsWith("]") && part.length > 2) {
+      const label = part.slice(1, -1).trim();
+      const idx = findEvidenceIndex(label, evidence);
       return (
-        <span
-          key={index}
-          onClick={() => {
-            if (evidence && evidence.length > 0 && onOpenSourceInspector) {
-              onOpenSourceInspector(evidence, matchedItem?.chunk_id);
-            }
-          }}
-          className="citation-pill inline-flex mx-1"
-          title="View clinical source"
+        <button
+          key={i}
+          className="ds-act"
+          style={{ padding: "0 2px", verticalAlign: "baseline" }}
+          title="Open source"
+          onClick={() => evidence && onOpen && onOpen(evidence, idx >= 0 ? evidence[idx].chunk_id : undefined)}
         >
-          <BookOpen className="w-3 h-3 text-violet-600 mr-0.5 inline" />
-          {citationLabel}
-        </span>
+          {idx >= 0 ? <span className="ds-fn">{idx + 1}</span> : label}
+        </button>
       );
     }
 
-    if (part === "[+]") return null;
-
-    if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
-      return (
-        <strong key={index} className={`font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-          {part.slice(2, -2)}
-        </strong>
-      );
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>;
     }
 
-    if (part.startsWith("*") && part.endsWith("*") && part.length >= 2 && !part.startsWith("**")) {
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
       return (
-        <em key={index} className={`italic ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-          {part.slice(1, -1)}
-        </em>
-      );
-    }
-
-    if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
-      return (
-        <code key={index} className={`px-1.5 py-0.5 rounded font-mono text-[11px] border ${
-          isLight ? "bg-violet-50 text-violet-700 border-violet-200" : "bg-[#1a1a35] text-violet-300 border-[#2a2a4a]"
-        }`}>
+        <code
+          key={i}
+          style={{
+            fontFamily: "var(--font-meta)",
+            fontSize: "0.86em",
+            border: "1px solid var(--line)",
+            borderRadius: "var(--r-sm)",
+            padding: "0 4px",
+          }}
+        >
           {part.slice(1, -1)}
         </code>
       );
     }
 
-    const cleanText = part
-      .replace(/^#{1,6}\s*/g, "")
-      .replace(/\*\*/g, "")
-      .replace(/__/g, "");
-
-    return <span key={index}>{cleanText}</span>;
+    return <span key={i}>{part.replace(/\*\*/g, "")}</span>;
   });
 }
 
-function renderStructuredResponse(
-  rawText: string,
+function renderAnswer(
+  raw: string,
   evidence?: EvidenceItem[],
-  onOpenSourceInspector?: (evidence: EvidenceItem[], activeChunkId?: string) => void,
-  isLight?: boolean
+  onOpen?: (evidence: EvidenceItem[], chunkId?: string) => void
 ) {
-  const lines = rawText.split("\n");
-  const renderedElements: React.ReactNode[] = [];
+  const out: React.ReactNode[] = [];
 
-  lines.forEach((line, idx) => {
+  raw.split("\n").forEach((line, idx) => {
     const trimmed = line.trim();
-    if (!trimmed) {
-      renderedElements.push(<div key={`spacer-${idx}`} className="h-1.5" />);
-      return;
-    }
+    if (!trimmed) return;
 
-    // Numbered List
-    const numMatch = trimmed.match(/^(\d+)\.\s+(.*)/);
-    if (numMatch) {
-      const num = numMatch[1];
-      const rest = numMatch[2];
-      renderedElements.push(
-        <div key={idx} className="flex items-start gap-2.5 my-1.5 pl-1">
-          <span className="w-5 h-5 rounded-full bg-violet-100 text-violet-700 font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-            {num}
-          </span>
-          <div className={`flex-1 leading-relaxed ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-            {renderInlineText(rest, evidence, onOpenSourceInspector, isLight)}
-          </div>
+    // "**Label:** value" or "**Label:**"
+    const labelMatch = trimmed.match(/^\*\*([^*]+?):?\*\*:?\s*(.*)$/);
+    if (labelMatch && labelMatch[1].length < 60) {
+      const label = labelMatch[1].replace(/:$/, "");
+      const value = labelMatch[2].trim();
+      out.push(
+        <div key={idx} style={{ minWidth: 0 }}>
+          <span className="ds-label">{label}</span>
+          {value && <p style={{ margin: "0 0 4px" }}>{renderInline(value, evidence, onOpen)}</p>}
         </div>
       );
       return;
     }
 
-    // Bullet Points
-    if (trimmed.startsWith("•") || trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-      const bulletContent = trimmed.replace(/^[•\-*]\s*/, "");
-      return renderedElements.push(
-        <div key={idx} className="flex items-start gap-2.5 my-1 pl-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-violet-600 shrink-0 mt-2"></span>
-          <div className={`flex-1 leading-relaxed ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-            {renderInlineText(bulletContent, evidence, onOpenSourceInspector, isLight)}
-          </div>
+    // bullet / numbered
+    const bullet = trimmed.match(/^[•\-*]\s+(.*)$/);
+    const numbered = trimmed.match(/^(\d+)\.\s+(.*)$/);
+    const body = bullet ? bullet[1] : numbered ? numbered[2] : trimmed;
+
+    // citation row: "<source> | Page 23"
+    const cite = body.match(/^(.*?)\s*\|\s*(?:Page|p\.)\s*(\d+)\s*$/i);
+    if (cite) {
+      const idx = findEvidenceIndex(body, evidence);
+      out.push(
+        <div key={idx} className="ds-cite-line">
+          <span className="ds-fn">{idx >= 0 ? idx + 1 : "·"}</span>
+          <span className="ds-cite-text">{cite[1].replace(/\*\*/g, "")}</span>
+          <span className="ds-cite-page">p.&nbsp;{cite[2].padStart(2, "0")}</span>
         </div>
       );
+      return;
     }
 
-    // Regular Paragraph
-    renderedElements.push(
-      <p key={idx} className={`leading-relaxed my-1 ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-        {renderInlineText(trimmed, evidence, onOpenSourceInspector, isLight)}
+    if (numbered) {
+      out.push(
+        <div key={idx} className="ds-bullet">
+          <span className="ds-num">{numbered[1]}</span>
+          <span style={{ minWidth: 0 }}>{renderInline(numbered[2], evidence, onOpen)}</span>
+        </div>
+      );
+      return;
+    }
+
+    if (bullet) {
+      out.push(
+        <div key={idx} className="ds-bullet">
+          <span className="ds-bullet-mark">–</span>
+          <span style={{ minWidth: 0 }}>{renderInline(bullet[1], evidence, onOpen)}</span>
+        </div>
+      );
+      return;
+    }
+
+    out.push(
+      <p key={idx} style={{ margin: "0 0 10px" }}>
+        {renderInline(trimmed, evidence, onOpen)}
       </p>
     );
   });
 
-  return renderedElements;
+  return out;
 }
 
 export const ChatArea: React.FC<ChatAreaProps> = ({
@@ -175,67 +188,49 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   onRegenerate,
   onSendMessage,
   lang,
-  theme = "dark",
 }) => {
-  const isLight = theme === "light";
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [stopSpeechFn, setStopSpeechFn] = useState<(() => void) | null>(null);
   const [likedMap, setLikedMap] = useState<Record<string, "up" | "down">>({});
-  const [expandedSources, setExpandedSources] = useState<Record<string, boolean>>({});
   const [thinkingStep, setThinkingStep] = useState<number>(0);
-
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, isLoading]);
 
-  // Cycling thinking status messages
   useEffect(() => {
     if (!isLoading) {
       setThinkingStep(0);
       return;
     }
-    const interval = setInterval(() => {
-      setThinkingStep((prev) => (prev + 1) % 4);
-    }, 750);
+    const interval = setInterval(() => setThinkingStep((p) => (p + 1) % 4), 750);
     return () => clearInterval(interval);
   }, [isLoading]);
 
-  const thinkingStepsEn = [
-    "Thinking & analyzing question...",
-    "Retrieving AASM & VA/DoD clinical guidelines...",
-    "Evaluating evidence strength & GRADE consensus...",
-    "Synthesizing clinical decision recommendation..."
-  ];
+  const thinkingSteps =
+    lang === "en"
+      ? [
+          "Analysing the clinical question",
+          "Retrieving AASM, VA/DoD and NICE passages",
+          "Weighing evidence strength",
+          "Drafting the recommendation",
+        ]
+      : [
+          "تحليل السؤال السريري",
+          "استرجاع مقاطع AASM و VA/DoD و NICE",
+          "تقييم قوة الأدلة",
+          "صياغة التوصية",
+        ];
 
-  const thinkingStepsAr = [
-    "جاري التفكير وتحليل السؤال السريري...",
-    "استرجاع الدلائل الإرشادية لـ AASM و VA/DoD 2025...",
-    "تقييم قوة الأدلة السريرية وتوافق GRADE...",
-    "صياغة التوصية الطبية المعتمدة بدقة..."
-  ];
-
-  const t = {
-    copy: lang === "en" ? "Copy" : "نسخ",
-    copied: lang === "en" ? "Copied!" : "تم النسخ!",
-    listen: lang === "en" ? "Listen" : "استماع",
-    stop: lang === "en" ? "Stop" : "إيقاف",
-  };
-
-  const suggestedQuestions = [
-    lang === "en" ? "How does insomnia affect the body?" : "كيف يؤثر الأرق على الجسم؟",
-    lang === "en" ? "Sleep hygiene tips" : "نصائح النظافة النومية",
-    lang === "en" ? "Medications for insomnia" : "أدوية الأرق",
-  ];
+  const suggestedQuestions =
+    lang === "en"
+      ? ["How does insomnia affect the body?", "Sleep hygiene that actually works", "When are hypnotics indicated?"]
+      : ["كيف يؤثر الأرق على الجسم؟", "نصائح النظافة النومية", "متى تُستخدم الأدوية المنومة؟"];
 
   const handleCopy = (id: string, text: string) => {
-    const plainText = text
-      .replace(/[*_#`]/g, "")
-      .replace(/\[\+\]/g, "")
-      .trim();
-    navigator.clipboard.writeText(plainText);
+    navigator.clipboard.writeText(text.replace(/[*_#`]/g, "").trim());
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
@@ -247,318 +242,163 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       setStopSpeechFn(null);
       return;
     }
-
-    if (stopSpeechFn) {
-      stopSpeechFn();
-    }
-
+    if (stopSpeechFn) stopSpeechFn();
     setSpeakingId(id);
-    const speechLang = isArabicText(text) ? "ar-SA" : "en-US";
-    const cancel = speakText(text, speechLang, () => {
+    const cancel = speakText(text, isArabicText(text) ? "ar-SA" : "en-US", () => {
       setSpeakingId(null);
       setStopSpeechFn(null);
     });
     setStopSpeechFn(() => cancel);
   };
 
-  const toggleSources = (msgId: string) => {
-    setExpandedSources((prev) => ({ ...prev, [msgId]: !prev[msgId] }));
-  };
-
   return (
-    <div className="flex-1 flex flex-col overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 gap-4 sm:gap-6 max-w-3xl mx-auto w-full scrollbar-thin">
-      {/* Hero Welcome Header */}
-      <div className="text-center my-2 sm:my-3 space-y-1.5 sm:space-y-2 select-none">
-        <h2 className={`text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight ${isLight ? "text-slate-900" : "text-white"}`}>
-          {lang === "en" ? (
-            <>
-              Ask me anything about <span className="text-violet-600">insomnia</span>
-            </>
-          ) : (
-            <>
-              اسألني أي شيء عن <span className="text-violet-600">الأرق</span>
-            </>
-          )}
-        </h2>
-        <div className={`flex items-center justify-center gap-2 text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-          <Shield className="w-4 h-4 text-violet-600" />
-          <span>
-            {lang === "en"
-              ? "Get evidence-based answers from trusted clinical guidelines"
-              : "احصل على إجابات مبنية على الأدلة من المبادئ التوجيهية السريرية"}
-          </span>
+    <div className="ds-chat">
+      <div className="ds-chat-inner">
+        <div className="ds-intro">
+          <h2 className="ds-intro-title">
+            {lang === "en" ? (
+              <>
+                Ask about insomnia. <span style={{ color: "var(--accent)" }}>Get the guideline behind the answer.</span>
+              </>
+            ) : (
+              <>
+                اسأل عن الأرق. <span style={{ color: "var(--accent)" }}>واحصل على الدليل خلف الإجابة.</span>
+              </>
+            )}
+          </h2>
+          <div className="ds-intro-sub">
+            <Shield size={12} />
+            <span>
+              {lang === "en"
+                ? "AASM · VA/DoD · NICE, retrieved per question"
+                : "AASM · VA/DoD · NICE، تُسترجع مع كل سؤال"}
+            </span>
+          </div>
         </div>
-      </div>
 
-      {/* Messages Stream */}
-      {messages.map((msg) => {
-        const textContent = msg.text || msg.content || "";
-        const isAr = isArabicText(textContent);
-        const showSources = expandedSources[msg.id] !== false;
+        {messages.map((msg) => {
+          const text = msg.text || msg.content || "";
+          const isAr = isArabicText(text);
 
-        // User Message Bubble (Matches Image 1)
-        if (msg.sender === "user") {
-          return (
-            <div key={msg.id} className="flex justify-end">
-              <div className="flex items-start gap-3 max-w-[80%]">
-                <div
-                  dir={isAr ? "rtl" : "ltr"}
-                  className={`bg-violet-600 text-white rounded-2xl rounded-tr-sm px-5 py-3 text-sm leading-relaxed shadow-md ${
-                    isAr ? "text-right" : "text-left"
-                  }`}
-                >
-                  {textContent}
+          if (msg.sender === "user") {
+            return (
+              <div key={msg.id} className="ds-msg is-user">
+                <div dir={isAr ? "rtl" : "ltr"} className="ds-bubble-user">
+                  {text}
                 </div>
-                <div className="w-8 h-8 rounded-full bg-violet-100 text-violet-700 flex items-center justify-center shrink-0 mt-0.5 shadow-sm text-xs font-bold border border-violet-200">
-                  <User className="w-4 h-4" />
+              </div>
+            );
+          }
+
+          return (
+            <div key={msg.id} className="ds-msg">
+              <div className="ds-avatar-ai">
+                <Sparkles size={13} />
+              </div>
+
+              <div className="ds-answer">
+                <div className="ds-answer-head">
+                  <span>{lang === "en" ? "Clinical answer" : "الإجابة السريرية"}</span>
+                  <span className="ds-badge">
+                    {msg.confidence ? String(msg.confidence).toLowerCase() : "high"}
+                  </span>
+                </div>
+
+                <div dir={isAr ? "rtl" : "ltr"} className="ds-answer-body">
+                  {renderAnswer(text, msg.evidence, onOpenSourceInspector)}
+                </div>
+
+                {msg.evidence && msg.evidence.length > 0 && (
+                  <div className="ds-sources">
+                    <div className="ds-sources-head">
+                      <span className="ds-label" style={{ margin: 0 }}>
+                        {lang === "en" ? "Sources" : "المصادر"}
+                      </span>
+                      <span className="ds-source-page">
+                        {msg.evidence.length} {lang === "en" ? "passages" : "مقطع"}
+                      </span>
+                    </div>
+
+                    {msg.evidence.map((ev, i) => (
+                      <button
+                        key={i}
+                        className={`ds-source-row ${i === 0 ? "is-active" : ""}`}
+                        onClick={() => onOpenSourceInspector(msg.evidence!, ev.chunk_id)}
+                        title={ev.text}
+                      >
+                        <span className="ds-source-idx">{String(i + 1).padStart(2, "0")}</span>
+                        <span className="ds-source-name">{ev.source}</span>
+                        <span className="ds-source-page">p.&nbsp;{String(ev.page).padStart(2, "0")}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="ds-actions">
+                  <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    <button
+                      className={`ds-act ${likedMap[msg.id] === "up" ? "is-on" : ""}`}
+                      onClick={() => setLikedMap((p) => ({ ...p, [msg.id]: p[msg.id] === "up" ? ("" as any) : "up" }))}
+                    >
+                      <ThumbsUp size={12} />
+                    </button>
+                    <button
+                      className={`ds-act ${likedMap[msg.id] === "down" ? "is-on" : ""}`}
+                      onClick={() => setLikedMap((p) => ({ ...p, [msg.id]: p[msg.id] === "down" ? ("" as any) : "down" }))}
+                    >
+                      <ThumbsDown size={12} />
+                    </button>
+                    <button className={`ds-act ${speakingId === msg.id ? "is-on" : ""}`} onClick={() => handleListen(msg.id, text)}>
+                      {speakingId === msg.id ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                      <span>{speakingId === msg.id ? (lang === "en" ? "Stop" : "إيقاف") : lang === "en" ? "Listen" : "استماع"}</span>
+                    </button>
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    <button className="ds-act" onClick={onRegenerate}>
+                      <RotateCcw size={12} />
+                      <span>{lang === "en" ? "Regenerate" : "إعادة"}</span>
+                    </button>
+                    <button className="ds-act" onClick={() => handleCopy(msg.id, text)}>
+                      {copiedId === msg.id ? <Check size={12} /> : <Copy size={12} />}
+                      <span>{copiedId === msg.id ? (lang === "en" ? "Copied" : "تم") : lang === "en" ? "Copy" : "نسخ"}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           );
-        }
+        })}
 
-        // Assistant Message Card (Matches Image 1)
-        return (
-          <div key={msg.id} className="flex items-start gap-3 w-full">
-            {/* Assistant Moon Icon Avatar */}
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 shadow-sm border ${
-              isLight ? "bg-violet-50 text-violet-600 border-violet-200" : "bg-[#2a2a55] text-violet-400 border-violet-500/30"
-            }`}>
-              <Sparkles className="w-4 h-4" />
+        {isLoading && (
+          <div className="ds-msg">
+            <div className="ds-avatar-ai">
+              <Sparkles size={13} />
             </div>
-
-            {/* Assistant Response Card */}
-            <div
-              className={`flex-1 rounded-2xl rounded-tl-sm p-6 shadow-sm border flex flex-col gap-4 transition-colors ${
-                isLight
-                  ? "bg-white border-[#eef1f6] text-slate-800"
-                  : "bg-[#1a1a35] border-[#2a2a4a] text-slate-200"
-              }`}
-            >
-              {/* Response Text */}
-              <div
-                dir={isAr ? "rtl" : "ltr"}
-                className={`text-sm space-y-2 ${
-                  isAr ? "text-right font-sans text-[14.5px] leading-7" : "text-left leading-relaxed"
-                }`}
-              >
-                {renderStructuredResponse(textContent, msg.evidence, onOpenSourceInspector, isLight)}
-              </div>
-
-              {/* Sources Section (Matches Image 1) */}
-              {msg.evidence && msg.evidence.length > 0 && (
-                <div className={`border-t pt-3 mt-1 ${isLight ? "border-slate-100" : "border-[#2a2a4a]"}`}>
-                  <div className="flex items-center justify-between mb-2.5">
-                    <span className={`text-xs font-bold ${isLight ? "text-violet-900" : "text-slate-300"}`}>
-                      {lang === "en" ? "Sources" : "المصادر"}
-                    </span>
-                  </div>
-
-                  {showSources && (
-                    <div className="space-y-2">
-                      {msg.evidence.map((ev, eidx) => (
-                        <div
-                          key={eidx}
-                          onClick={() => onOpenSourceInspector(msg.evidence!, ev.chunk_id)}
-                          className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-all cursor-pointer group ${
-                            isLight
-                              ? "bg-[#fafbff] border-[#e9ecf5] hover:border-violet-300 hover:bg-violet-50/50"
-                              : "bg-[#14142a] border-[#2a2a4a] hover:border-violet-500/40"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <FileText className={`w-4 h-4 shrink-0 ${isLight ? "text-slate-500" : "text-violet-400"}`} />
-                            <span className={`text-xs font-medium truncate ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-                              {ev.source} {ev.organization ? `(${ev.organization})` : ""}
-                            </span>
-                          </div>
-                          <span className={`text-xs font-mono shrink-0 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                            p. {ev.page}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Toggle Button */}
-                  <button
-                    onClick={() => toggleSources(msg.id)}
-                    className="text-xs text-violet-600 hover:text-violet-700 font-semibold flex items-center gap-1 mt-2.5 transition-colors"
-                  >
-                    <span>{showSources ? (lang === "en" ? "Show less" : "عرض أقل") : (lang === "en" ? "Show more" : "عرض المزيد")}</span>
-                    {showSources ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              )}
-
-              {/* Bottom Action Row */}
-              <div className={`pt-2 border-t flex items-center justify-between text-xs ${
-                isLight ? "border-slate-100 text-slate-500" : "border-[#2a2a4a]/60 text-slate-400"
-              }`}>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      setLikedMap((prev) => ({
-                        ...prev,
-                        [msg.id]: prev[msg.id] === "up" ? ("" as any) : "up",
-                      }))
-                    }
-                    className={`p-1.5 rounded-lg transition-colors ${
-                      likedMap[msg.id] === "up"
-                        ? "text-violet-600 bg-violet-100"
-                        : "hover:text-slate-800 hover:bg-slate-100"
-                    }`}
-                  >
-                    <ThumbsUp className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    onClick={() =>
-                      setLikedMap((prev) => ({
-                        ...prev,
-                        [msg.id]: prev[msg.id] === "down" ? ("" as any) : "down",
-                      }))
-                    }
-                    className={`p-1.5 rounded-lg transition-colors ${
-                      likedMap[msg.id] === "down"
-                        ? "text-red-600 bg-red-100"
-                        : "hover:text-slate-800 hover:bg-slate-100"
-                    }`}
-                  >
-                    <ThumbsDown className="w-3.5 h-3.5" />
-                  </button>
-
-                  <button
-                    onClick={() => handleListen(msg.id, textContent)}
-                    className={`flex items-center gap-1 px-2 py-1 rounded-lg font-medium transition-colors ${
-                      speakingId === msg.id ? "bg-violet-100 text-violet-700 font-bold" : "hover:bg-slate-100"
-                    }`}
-                  >
-                    {speakingId === msg.id ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                    <span>{speakingId === msg.id ? t.stop : t.listen}</span>
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={onRegenerate}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{lang === "en" ? "Regenerate" : "إعادة التوليد"}</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleCopy(msg.id, textContent)}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors"
-                  >
-                    {copiedId === msg.id ? <Check className="w-3.5 h-3.5 text-violet-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedId === msg.id ? t.copied : t.copy}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-
-      {/* Somnus Animated Thinking & Reasoning Box (Gemini-Style) */}
-      {isLoading && (
-        <div className="flex items-start gap-3 w-full animate-in fade-in duration-300">
-          {/* Somnus Avatar with pulsating glow */}
-          <div className="relative shrink-0">
-            <div className="w-8 h-8 rounded-full overflow-hidden border border-violet-500/40 shadow-md shadow-violet-500/20 animate-pulse">
-              <img
-                src="/somnuslogo_square.jpg"
-                alt="Somnus AI"
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = "none";
-                }}
-              />
-            </div>
-            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white dark:border-[#0d1021] animate-ping" />
-          </div>
-
-          {/* Thinking Card */}
-          <div
-            className={`flex-1 rounded-2xl p-5 border transition-all ${
-              isLight
-                ? "bg-white border-violet-100 shadow-sm"
-                : "bg-[#181a38] border-[#2c3166] shadow-lg shadow-black/20"
-            }`}
-          >
-            {/* Thinking Header & Bouncing Dots */}
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-violet-600 dark:text-violet-400">
-                  {lang === "en" ? "Somnus is thinking" : "سومنوس يفكر"}
-                </span>
-
-                {/* 3 Bouncing Gradient Dots */}
-                <div className="flex items-center gap-1 ml-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-violet-600 animate-bounce" style={{ animationDelay: "0ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-bounce" style={{ animationDelay: "150ms" }} />
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: "300ms" }} />
-                </div>
-              </div>
-
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800/40">
-                {lang === "en" ? "Clinical RAG" : "دلائل سريرية"}
+            <div className="ds-thinking" style={{ flex: 1 }}>
+              <span className="ds-thinking-label">
+                {lang === "en" ? "Retrieving" : "جاري الاسترجاع"}
               </span>
-            </div>
-
-            {/* Dynamic Step Status Pill */}
-            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-violet-50/70 dark:bg-[#12142e] border border-violet-200/60 dark:border-violet-900/40 text-xs font-medium text-violet-800 dark:text-violet-300 mb-3.5">
-              <span className="w-2 h-2 rounded-full bg-violet-600 dark:bg-violet-400 animate-ping shrink-0" />
-              <span className="truncate">
-                {lang === "en"
-                  ? thinkingStepsEn[thinkingStep % thinkingStepsEn.length]
-                  : thinkingStepsAr[thinkingStep % thinkingStepsAr.length]}
-              </span>
-            </div>
-
-            {/* Shimmering Response Wave Skeleton */}
-            <div className="space-y-2">
-              <div className={`h-3 rounded-full w-4/5 animate-pulse ${isLight ? "bg-slate-200" : "bg-[#252a57]"}`} />
-              <div className={`h-3 rounded-full w-full animate-pulse delay-75 ${isLight ? "bg-slate-100" : "bg-[#20244d]"}`} />
-              <div className={`h-3 rounded-full w-2/3 animate-pulse delay-150 ${isLight ? "bg-slate-100" : "bg-[#1b1f42]"}`} />
+              <span className="ds-thinking-step">{thinkingSteps[thinkingStep]}</span>
+              <div className="ds-bar is-a" />
+              <div className="ds-bar is-b" />
+              <div className="ds-bar is-c" />
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Suggestion Chips (Matches Image 1) */}
-      {!isLoading && onSendMessage && (
-        <div className="flex items-center gap-2.5 flex-wrap justify-center mt-2 select-none">
-          {suggestedQuestions.map((q, i) => (
-            <button
-              key={i}
-              onClick={() => onSendMessage(q)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold transition-all border shadow-sm ${
-                isLight
-                  ? "bg-white text-violet-700 border-violet-200 hover:bg-violet-50 hover:border-violet-400"
-                  : "bg-[#181a38] text-violet-300 border-violet-500/40 hover:bg-[#232752]"
-              }`}
-            >
-              {q}
-            </button>
-          ))}
-          <button
-            onClick={() => {}}
-            className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all ${
-              isLight
-                ? "bg-white border-slate-200 text-slate-500 hover:text-violet-600"
-                : "border-[#2a2a4a] text-slate-400 hover:text-violet-400"
-            }`}
-            title="Refresh suggestions"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+        {!isLoading && onSendMessage && (
+          <div className="ds-chips">
+            {suggestedQuestions.map((q, i) => (
+              <button key={i} className="ds-chip" onClick={() => onSendMessage(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
 
-      <div ref={messagesEndRef} />
+        <div ref={endRef} />
+      </div>
     </div>
   );
 };
