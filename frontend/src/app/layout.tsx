@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./design.css";
+import "./legacy.css";
 
 export const metadata: Metadata = {
   title: "Somnus — Insomnia Assistant",
@@ -25,6 +27,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
+
                 try {
                   var t = localStorage.getItem('somnus_theme');
                   if (t === 'light') {

@@ -81,6 +81,7 @@ const INITIAL_MESSAGES: Message[] = [
 
 export default function SomnusDashboard() {
   const [lang, setLang] = useState<"en" | "ar">("en");
+
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeNav, setActiveNav] = useState<string>("chats");
 
@@ -413,12 +414,7 @@ export default function SomnusDashboard() {
   const activeConv = conversations.find((c) => c.id === activeConvId);
 
   return (
-    <div
-      dir={lang === "ar" ? "rtl" : "ltr"}
-      className={`flex h-screen ${
-        theme === "light" ? "bg-[#f8faff] text-slate-900 light-theme" : "bg-[#0d1021] text-slate-100"
-      } overflow-hidden font-sans relative`}
-    >
+    <div dir={lang === "ar" ? "rtl" : "ltr"} className="ds-root">
       {/* 1. Left Unified Sidebar */}
       <Sidebar
         lang={lang}
@@ -450,13 +446,7 @@ export default function SomnusDashboard() {
       />
 
       {/* 2. Center Main Chat Area */}
-      <div
-        className={`flex-1 flex flex-col justify-between overflow-hidden relative border-x transition-colors ${
-          theme === "light"
-            ? "bg-[#fafbff] border-[#eef1f6]"
-            : "bg-[#13152c]/60 border-[#22254a]/40 backdrop-blur-md"
-        }`}
-      >
+      <div className="ds-main">
         {/* Top Header */}
         <Header
           title={activeConv?.title || (lang === "en" ? "Insomnia Consultation" : "استشارة الأرق")}
