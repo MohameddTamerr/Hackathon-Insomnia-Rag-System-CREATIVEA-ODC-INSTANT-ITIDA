@@ -22,6 +22,9 @@ export interface Message {
   text: string;    // App alias
   confidence?: "HIGH" | "MEDIUM" | "LOW" | "INSUFFICIENT" | "EMERGENCY_REFUSAL" | string;
   evidence?: EvidenceItem[];
+  // Set when the guideline service did not answer. Such a message carries the question
+  // only: no answer text and no sources.
+  status?: "ok" | "unreachable";
   created_at: string;
 }
 
