@@ -20,6 +20,24 @@
 
 ---
 
+## 📸 Screenshots
+
+![Somnus dashboard](docs/redesign/somnus-redesign-dashboard-1440.png)
+
+*Dashboard: a cited clinical answer with the evidence panel showing three grounded guideline passages.*
+
+![Somnus Live voice assistant](docs/redesign/somnus-redesign-livevoice-1440.png)
+
+*Live Voice: the listening dial, suggested questions and an Arabic toggle.*
+
+![Somnus login](docs/redesign/somnus-redesign-login-1440.png)
+
+*Login: the clinical workspace sign-in card.*
+
+<img src="docs/redesign/somnus-redesign-dashboard-390.png" width="390" alt="Somnus dashboard at 390px">
+
+*The same dashboard at 390px wide, with no horizontal overflow.*
+
 ## 📖 The Problem & Clinical Story
 
 ### 🌌 The Silent Pandemic of Chronic Insomnia
