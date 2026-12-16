@@ -2,8 +2,8 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Conversation, Message, PatientSleepLog } from "./types";
 import { INITIAL_SLEEP_LOGS } from "./mockData";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://daatopbptqmbtzckvmfy.supabase.co";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhYXRvcGJwdHFtYnR6Y2t2bWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwNzM5NTYsImV4cCI6MjEwMjY0OTk1Nn0.qEzqc7sJf66C93jIqKQKDIRap0Nl0KFeuLPP7MQxAbY";
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
