@@ -11,6 +11,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   Shield,
+  AlertTriangle,
 } from "lucide-react";
 import { Message, EvidenceItem } from "@/lib/types";
 import { speakText } from "@/lib/speech";
@@ -279,6 +280,37 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         {messages.map((msg) => {
           const text = msg.text || msg.content || "";
           const isAr = isArabicText(text);
+
+          // Guideline service unreachable. A plain notice with a retry: no answer text
+          // and no sources, because nothing came back from the backend.
+          if (msg.sender === "system" && msg.status === "unreachable") {
+            return (
+              <div key={msg.id} className="ds-msg">
+                <div className="ds-avatar-ai">
+                  <AlertTriangle size={13} />
+                </div>
+                <div className="ds-msg-body">
+                  <div className="ds-answer" style={{ borderStyle: "dashed" }}>
+                    <div className="ds-answer-head">
+                      <span>{lang === "en" ? "No answer" : "لا توجد إجابة"}</span>
+                      <span className="ds-badge">{lang === "en" ? "offline" : "غير متصل"}</span>
+                    </div>
+                    <div dir={isAr ? "rtl" : "ltr"} className="ds-answer-body" style={{ color: "var(--ink-2)" }}>
+                      {lang === "en"
+                        ? "Couldn't reach the guideline service, so there is no answer and no sources for this question."
+                        : "تعذر الوصول إلى خدمة الدلائل، فلا توجد إجابة ولا مصادر لهذا السؤال."}
+                    </div>
+                    <div className="ds-actions">
+                      <button className="ds-act" onClick={() => onSendMessage && onSendMessage(msg.text)}>
+                        <RotateCcw size={12} />
+                        <span>{lang === "en" ? "Try again" : "حاول تاني"}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
 
           if (msg.sender === "user") {
             return (
