@@ -36,48 +36,9 @@ const INITIAL_CONVERSATION: Conversation = {
   created_at: new Date().toISOString(),
 };
 
-const INITIAL_MESSAGES: Message[] = [
-  {
-    id: "msg-user-1",
-    conversation_id: DEFAULT_CONV_ID,
-    sender: "user",
-    content: "What are the first-line treatments for chronic insomnia?",
-    text: "What are the first-line treatments for chronic insomnia?",
-    created_at: new Date(Date.now() - 60000).toISOString(),
-  },
-  {
-    id: "msg-bot-1",
-    conversation_id: DEFAULT_CONV_ID,
-    sender: "assistant",
-    content: "**Clinical Recommendation:**\n\nAccording to the American Academy of Sleep Medicine (AASM) and VA/DoD 2025 Clinical Practice Guidelines, **Multicomponent Cognitive Behavioral Therapy for Insomnia (CBT-I)** is strongly recommended as the primary first-line intervention for chronic insomnia in adults.\n\n**Citations & Traceability:**\n- American Academy of Sleep Medicine Guidelines (2017) | Page 23\n- VA/DoD Clinical Practice Guideline for Chronic Insomnia Disorder (2020) | Page 15\n\n**Confidence & Evidence Strength:** High (Strong Consensus)\n**Clinical Disclaimer:** AI decision support grounded in official clinical practice guidelines.",
-    text: "**Clinical Recommendation:**\n\nAccording to the American Academy of Sleep Medicine (AASM) and VA/DoD 2025 Clinical Practice Guidelines, **Multicomponent Cognitive Behavioral Therapy for Insomnia (CBT-I)** is strongly recommended as the primary first-line intervention for chronic insomnia in adults.\n\n**Citations & Traceability:**\n- American Academy of Sleep Medicine Guidelines (2017) | Page 23\n- VA/DoD Clinical Practice Guideline for Chronic Insomnia Disorder (2020) | Page 15\n\n**Confidence & Evidence Strength:** High (Strong Consensus)\n**Clinical Disclaimer:** AI decision support grounded in official clinical practice guidelines.",
-    confidence: "HIGH",
-    evidence: [
-      {
-        source: "American Academy of Sleep Medicine Guidelines (2017)",
-        page: 23,
-        section: "First-Line Interventions",
-        text: "CBT-I is strongly recommended as the primary initial treatment for chronic insomnia in adults.",
-        chunk_id: "aasm-p23",
-      },
-      {
-        source: "VA/DoD Clinical Practice Guideline for the Management of Chronic Insomnia Disorder (2020)",
-        page: 15,
-        section: "CBT-I Multicomponent Protocol",
-        text: "Strong recommendation for CBT-I before or concurrent with pharmacotherapy.",
-        chunk_id: "vadod-p15",
-      },
-      {
-        source: "NICE Guideline NG88: Sleep problems - assessment and management (2019)",
-        page: 28,
-        section: "Sleep Hygiene & Behavioral Therapy",
-        text: "Structured sleep restriction, stimulus control, and sleep hygiene education.",
-        chunk_id: "nice-p28",
-      },
-    ],
-    created_at: new Date().toISOString(),
-  },
-];
+// No seeded clinical answer and no seeded sources: everything the chat shows must come
+// back from the guideline service for this conversation.
+const INITIAL_MESSAGES: Message[] = [];
 
 export default function SomnusDashboard() {
   const [lang, setLang] = useState<"en" | "ar">("en");
@@ -113,8 +74,8 @@ export default function SomnusDashboard() {
   // Inspector & Modals
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(false);
-  const [activeEvidence, setActiveEvidence] = useState<EvidenceItem[]>(INITIAL_MESSAGES[1].evidence || []);
-  const [highlightedChunkId, setHighlightedChunkId] = useState<string | undefined>("aasm-p23");
+  const [activeEvidence, setActiveEvidence] = useState<EvidenceItem[]>([]);
+  const [highlightedChunkId, setHighlightedChunkId] = useState<string | undefined>(undefined);
 
   const [isLiveVoiceOpen, setIsLiveVoiceOpen] = useState<boolean>(false);
   const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState(false);
@@ -317,6 +278,24 @@ export default function SomnusDashboard() {
       const elapsed = Date.now() - startTime;
       if (elapsed < 700) {
         await new Promise((resolve) => setTimeout(resolve, 700 - elapsed));
+      }
+
+      // The guideline service did not answer. Show a plain inline notice with a retry:
+      // no answer text and no sources, and nothing saved to the conversation history.
+      if (response.status === "unreachable") {
+        const noticeMsg: Message = {
+          id: generateUUID(),
+          conversation_id: targetConvId,
+          sender: "system",
+          status: "unreachable",
+          content: queryText,
+          text: queryText,
+          created_at: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, noticeMsg]);
+        setActiveEvidence([]);
+        setHighlightedChunkId(undefined);
+        return;
       }
 
       const botMsg: Message = {
