@@ -239,7 +239,7 @@ export const PatientFilesModal: React.FC<PatientFilesModalProps> = ({
 
         {/* Logs Table */}
         <div className="p-5 overflow-y-auto flex-1">
-          <table className="w-full text-left text-xs border-collapse">
+          <div style={{ overflowX: "auto", maxWidth: "100%", minWidth: 0, width: "100%" }}><table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-[#2c2f5a] text-slate-400 font-semibold uppercase tracking-wider">
                 <th className="pb-3 px-2">Date</th>
@@ -274,7 +274,7 @@ export const PatientFilesModal: React.FC<PatientFilesModalProps> = ({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       </div>
     </div>

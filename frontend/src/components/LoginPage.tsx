@@ -189,13 +189,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
   };
 
   return (
-    <div className="min-h-screen text-slate-100 flex flex-col justify-between font-sans relative overflow-hidden select-none bg-[#0d0f21]">
+    <div className="lg-page" style={{ justifyContent: "space-between", gap: 24 }}>
       {/* Ambient background glows */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-violet-600/15 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-600/15 rounded-full blur-3xl pointer-events-none" />
 
       {/* Top Navbar */}
-      <header className="px-8 py-5 border-b border-[#242749]/60 bg-[#111327]/80 backdrop-blur-xl flex items-center justify-between z-10 shadow-lg">
+      <header className="ds-header" style={{ height: 64 }}>
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-lg shadow-violet-500/25 border border-violet-500/30 bg-[#0f1118] p-0.5">
             <img
@@ -227,7 +227,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
 
       {/* Main Login Card */}
       <main className="flex-1 flex items-center justify-center px-4 py-10 z-10">
-        <div className="w-full max-w-md bg-[#161834]/90 border border-[#2c2f5a] backdrop-blur-2xl rounded-3xl p-8 shadow-2xl shadow-black/80 flex flex-col gap-5">
+        <div className="lg-card">
           
           {/* Header */}
           <div className="text-center space-y-2">
