@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { INITIAL_EVIDENCE_MAP } from "@/lib/mockData";
 
 function isArabic(text: string): boolean {
   return /[\u0600-\u06FF]/.test(text || "");
@@ -23,13 +22,19 @@ function isSleepOrInsomniaRelated(query: string): boolean {
   return sleepKeywords.some(term => q.includes(term));
 }
 
+// A cold backend spends ~7s loading its embedding model and FAISS index before it can
+// answer, and a warm query then takes well under a second. The old 4s ceiling expired
+// during a cold start, so the route always fell through to the canned answer. 20s covers
+// a cold start plus the query and still bounds the request.
+const BACKEND_TIMEOUT_MS = 20000;
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { question, top_k = 3 } = body;
     const isAr = isArabic(question);
 
-    // Guardrail: Strict Out-of-Scope Check (e.g. cancer, diabetes, cardiology)
+    // Guardrail: strict out-of-scope check. This is a refusal, it carries no sources.
     if (!isSleepOrInsomniaRelated(question)) {
       return NextResponse.json({
         question,
@@ -44,6 +49,7 @@ export async function POST(req: NextRequest) {
             `• **Clinical Advisory**: For medical advice on this topic, please consult a qualified physician or relevant clinical specialist.`,
         confidence: "OUT_OF_SCOPE",
         evidence: [],
+        status: "ok",
       });
     }
 
@@ -51,7 +57,7 @@ export async function POST(req: NextRequest) {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const timeoutId = setTimeout(() => controller.abort(), BACKEND_TIMEOUT_MS);
 
       const response = await fetch(`${backendUrl}/api/chat`, {
         method: "POST",
@@ -66,47 +72,35 @@ export async function POST(req: NextRequest) {
         const data = await response.json();
         if (data && data.answer) {
           const cleanAnswer = data.answer.replace(/[\uD83C-\uDBFF\uDC00-\uDFFF]|[🎯🔬📚🛡️⚠️👋💡•🚨]/g, "");
-          return NextResponse.json({ ...data, answer: cleanAnswer.trim() });
+          return NextResponse.json({ ...data, answer: cleanAnswer.trim(), status: "ok" });
         }
-        return NextResponse.json(data);
       }
-    } catch (e) {}
-
-    // In-scope fallback without emojis
-    if (isAr) {
-      return NextResponse.json({
-        question,
-        answer: `**التوصية السريرية المعتمدة (Clinical Recommendation):**\n\n` +
-          `وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025:\n\n` +
-          `يُعد **العلاج السلوكي المعرفي للأرق (CBT-I)** هو خط العلاج الأول والموصى به بقوة (Strong Recommendation) لعلاج الأرق المزمن لدى البالغين.\n\n` +
-          `المكونات الأساسية لـ CBT-I تشمل:\n` +
-          `1. **التحكم بالمثيرات (Stimulus Control)**: كسر الارتباط بين الفراش والاستيقاظ.\n` +
-          `2. **تقييد النوم (Sleep Restriction)**: زيادة ضغط النوم الداخلي.\n` +
-          `3. **العلاج المعرفي (Cognitive Therapy)**: تصحيح الأفكار الخاطئة حول النوم.\n` +
-          `4. **تقنيات الاسترخاء (Relaxation)**: خفض الاستثارة الفسيولوجية.\n` +
-          `5. **نظافة النوم (Sleep Hygiene)**: تدابير داعمة (لا تُستخدم كعلاج وحيد).\n\n` +
-          `**المراجع والمصادر السريرية (Citations & Traceability):**\n` +
-          `- **AASM Behavioral Insomnia Guideline** | الصفحة 6 (توصية قوية)\n` +
-          `- **VA DoD 2025 Insomnia Guideline** | الصفحة 35\n\n` +
-          `**درجة الثقة وقوة الدليل السريري:** عالية (High)\n` +
-          `**إخلاء المسؤولية السريرية:** للاسترشاد الطبي بناءً على الدلائل السريرية المعتمدة.`,
-        confidence: "HIGH",
-        evidence: INITIAL_EVIDENCE_MAP["default"] || [],
-      });
+      // The backend answered with something we cannot show as a clinical answer.
+      return NextResponse.json(
+        {
+          question,
+          answer: "",
+          evidence: [],
+          status: "unreachable",
+          retryable: true,
+          detail: `backend responded ${response.status}`,
+        },
+        { status: 503 }
+      );
+    } catch (e) {
+      // Backend down, unreachable or timed out. No answer and no sources: the UI shows a
+      // retry. A source that did not come from the backend must never be rendered.
+      return NextResponse.json(
+        {
+          question,
+          answer: "",
+          evidence: [],
+          status: "unreachable",
+          retryable: true,
+        },
+        { status: 503 }
+      );
     }
-
-    return NextResponse.json({
-      question,
-      answer: `**Clinical Recommendation:**\n\n` +
-        `According to the AASM Guidelines and VA/DoD 2025 Guidelines, multicomponent **Cognitive Behavioral Therapy for Insomnia (CBT-I)** is the standard first-line treatment for chronic insomnia disorder.\n\n` +
-        `**Citations & Traceability:**\n` +
-        `- **AASM Behavioral Insomnia Guideline** | Page 6\n` +
-        `- **VA DoD 2025 Insomnia Guideline** | Page 35\n\n` +
-        `**Confidence & Evidence Strength:** High\n` +
-        `**Clinical Disclaimer:** Official guideline decision support.`,
-      confidence: "HIGH",
-      evidence: INITIAL_EVIDENCE_MAP["default"] || [],
-    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

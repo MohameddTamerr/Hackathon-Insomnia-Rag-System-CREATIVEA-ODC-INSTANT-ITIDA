@@ -568,30 +568,49 @@ def bm25_retrieve(query: str, top_k=15):
         })
     return results
 
-def rrf_hybrid_retrieve(query: str, dense_k=15, bm25_k=15, candidate_k=10, rrf_k=60):
+# Reciprocal-rank fusion decides the order. The intent/metadata signal is kept as a
+# bounded tie-breaker: it may only move a chunk by INTENT_TIEBREAK_MAX_FRACTION of the
+# best fusion score, so it can settle near-ties but can never outrank a clearly better
+# fused rank. (It used to be added into both retrieval loops at up to +0.24 while a
+# single RRF term is ~0.016-0.033, which let metadata tags decide the whole order.)
+RRF_K = 60
+INTENT_TIEBREAK_MAX_FRACTION = 0.05
+MAX_METADATA_BOOST = 0.13  # upper bound of metadata_boost(), used to normalise it to 0..1
+
+def rrf_hybrid_retrieve(query: str, dense_k=30, bm25_k=30, candidate_k=10, rrf_k=RRF_K):
     dense_res = dense_retrieve(query, top_k=dense_k)
     lexical_res = bm25_retrieve(query, top_k=bm25_k)
     intent = detect_intent(query)
 
-    scores = {}
+    fusion = {}
     metadata = {}
+    intent_boost = {}
     for d in dense_res:
         idx = d["chunk_idx"]
-        b = metadata_boost(d, intent)
-        scores[idx] = scores.get(idx, 0.0) + (1.0 / (rrf_k + d["dense_rank"])) + b
+        fusion[idx] = fusion.get(idx, 0.0) + (1.0 / (rrf_k + d["dense_rank"]))
+        intent_boost[idx] = max(intent_boost.get(idx, 0.0), metadata_boost(d, intent))
         metadata.setdefault(idx, {}).update(d)
 
     for b_item in lexical_res:
         idx = b_item["chunk_idx"]
-        b = metadata_boost(b_item, intent)
-        scores[idx] = scores.get(idx, 0.0) + (1.0 / (rrf_k + b_item["bm25_rank"])) + b
+        fusion[idx] = fusion.get(idx, 0.0) + (1.0 / (rrf_k + b_item["bm25_rank"]))
+        intent_boost[idx] = max(intent_boost.get(idx, 0.0), metadata_boost(b_item, intent))
         metadata.setdefault(idx, {}).update(b_item)
+
+    top_fusion = max(fusion.values()) if fusion else 0.0
+    tiebreak_cap = INTENT_TIEBREAK_MAX_FRACTION * top_fusion
+    scores = {
+        idx: f + (intent_boost.get(idx, 0.0) / MAX_METADATA_BOOST) * tiebreak_cap
+        for idx, f in fusion.items()
+    }
 
     sorted_indices = sorted(scores, key=scores.get, reverse=True)[:candidate_k]
     fused = []
     for rank, idx in enumerate(sorted_indices, start=1):
         item = dict(metadata[idx])
         item["candidate_rank"] = rank
+        item["fusion_score"] = fusion[idx]
+        item["intent_tiebreak"] = scores[idx] - fusion[idx]
         item["rrf_score"] = scores[idx]
         item["rerank_score"] = scores[idx] * 10.0
         item["query_intent"] = intent
@@ -666,6 +685,28 @@ MANDATORY OUTPUT FORMAT (Arabic queries):
 **إخلاء المسؤولية السريرية:** هذه الخلاصة الإرشادية مستندة إلى الدلائل السريرية المعتمدة.
 """
 
+def format_citations(results: list, is_ar: bool) -> str:
+    """Citation lines built from the chunks retrieval actually returned.
+
+    Every line names a document, section, page and chunk id that is in `results`, so the
+    answer can never cite a page the retriever did not produce. This replaces the fixed
+    per-intent citation strings that used to sit in fallback_grounded_answer.
+    """
+    lines = []
+    for r in results[:3]:
+        name = r.get("source", "Clinical Guidelines")
+        page = r.get("page", "?")
+        section = (r.get("section") or "").strip()
+        chunk_id = r.get("chunk_id", "")
+        if is_ar:
+            lines.append(f"- **{name}** | القسم: *{section}* | الصفحة {page} | `{chunk_id}`")
+        else:
+            lines.append(f"- **{name}** | Section: *{section}* | Page {page} | `{chunk_id}`")
+    if not lines:
+        lines.append("- لم يتوفر مقطع مسترجع من الدلائل." if is_ar else "- No retrieved guideline passage was available.")
+    return "\n".join(lines) + "\n\n"
+
+
 def fallback_grounded_answer(query: str, results: list) -> str:
     is_ar = is_arabic(query)
     q_lower = query.lower()
@@ -715,8 +756,7 @@ def fallback_grounded_answer(query: str, results: list) -> str:
                 "🔬 **الأدلة السريرية الداعمة (Supporting Evidence)**:\n"
                 "تؤكد التجارب العشوائية لـ AASM أن تعديل السلوكيات النومية استناداً للمؤشرات الحيوية الرقمية يحقق تحسناً مستداماً بنسبة تفوق 85% في كفاءة النوم دون أي آثار جانبية دوائية.\n\n"
                 "📚 **المراجع والمصادر (Citations & Traceability)**:\n"
-                "- **AASM Behavioral Insomnia Guideline** | القسم: *Recommendation 1: Multicomponent CBT-I* | الصفحة 6\n"
-                "- **VA DoD 2025 Insomnia Guideline** | القسم: *Objective Biomarkers & Behavioral Titration* | الصفحة 35\n\n"
+                + format_citations(results, is_ar) +
                 "🛡️ **درجة الثقة وقوة الدليل**: عالية (High - Strong Recommendation)\n"
                 "⚠️ **إخلاء المسؤولية السريرية**: هذه التوصية استرشادية مستندة إلى الدلائل المعتمدة ويجب تأكيد الخطة العلاجية من قبل الطبيب المعالج."
             )
@@ -735,8 +775,7 @@ def fallback_grounded_answer(query: str, results: list) -> str:
             "🔬 **Supporting Evidence**:\n"
             "Clinical practice guidelines from AASM and VA/DoD 2025 demonstrate that behavioral therapy guided by wearable sleep continuity metrics produces sustained improvements in sleep onset latency and wake after sleep onset without risk of hypnotic dependency.\n\n"
             "📚 **Citations & Traceability**:\n"
-            "- **AASM Behavioral Insomnia Guideline** | Section: *Recommendation 1: Multicomponent CBT-I* | Page 6\n"
-            "- **VA DoD 2025 Insomnia Guideline** | Section: *Objective Sleep Tracking & CBT-I Titration* | Page 35\n\n"
+            + format_citations(results, is_ar) +
             "🛡️ **Confidence & Evidence Strength**: High (Strong Consensus)\n"
             "⚠️ **Clinical Disclaimer**: AI decision support grounded in official clinical practice guidelines."
         )
@@ -756,8 +795,7 @@ def fallback_grounded_answer(query: str, results: list) -> str:
             "🔬 **الأدلة السريرية الداعمة (Supporting Evidence)**:\n"
             "تؤكد التجارب العشوائية المحكومة والتحليلات التلوية لـ AASM أن CBT-I يحقق تحسناً طويل الأمد ومستداماً في سرعة الدخول في النوم وتقليل الاستيقاظ الليلي دون أعراض جانبية.\n\n"
             "📚 **المراجع والمصادر (Citations & Traceability)**:\n"
-            "- **AASM Behavioral Insomnia Guideline** | القسم: *Recommendation 1: Multicomponent CBT-I* | الصفحة 6\n"
-            "- **VA DoD 2025 Insomnia Guideline** | القسم: *First-Line Recommendations* | الصفحة 35\n\n"
+            + format_citations(results, is_ar) +
             "🛡️ **درجة الثقة وقوة الدليل**: عالية (High - Strong Consensus)\n"
             "⚠️ **إخلاء المسؤولية السريرية**: هذه المعلومات استرشادية مستندة إلى الدلائل السريرية المعتمدة ولا تغني عن التقييم الطبي المتخصص."
         )
@@ -775,8 +813,7 @@ def fallback_grounded_answer(query: str, results: list) -> str:
             "  - **زولبيديم (Zolpidem)** و **راميلتون (Ramelteon)**: لحالات صعوبة بداية النوم.\n"
             "  - تحذير مشدد ضد استخدام البنزوديازيبينات لدى كبار السن لتجنب السقوط والاضطراب الإدراكي.\n\n"
             "📚 **المراجع والمصادر (Citations & Traceability)**:\n"
-            "- **AASM Pharmacologic Insomnia Guideline** | الصفحة 3 والصفحة 22\n"
-            "- **VA DoD 2025 Insomnia Guideline** | الصفحة 42\n\n"
+            + format_citations(results, is_ar) +
             "🛡️ **درجة الثقة**: عالية (High)\n"
             "⚠️ **إخلاء المسؤولية السريرية**: صرف الأدوية وتعديل الجرعات يجب أن يتم تحت إشراف طبيب مختص."
         )
@@ -796,8 +833,7 @@ def fallback_grounded_answer(query: str, results: list) -> str:
                 "🔬 **Supporting Evidence**:\n"
                 "Evidence demonstrates clinically meaningful and sustained reductions in sleep onset latency (SOL) and wake after sleep onset (WASO).\n\n"
                 "📚 **Citations & Traceability**:\n"
-                "- **AASM Behavioral Insomnia Guideline** | Section: *Recommendation 1: Multicomponent CBT-I* | Page 6\n"
-                "- **VA DoD 2025 Insomnia Guideline** | Section: *IX. Recommendations* | Page 35\n\n"
+                + format_citations(results, is_ar) +
                 "🛡️ **Confidence & Evidence Strength**: High (Strong Consensus)\n"
                 "⚠️ **Clinical Disclaimer**: AI decision support grounded in authoritative clinical guidelines."
             )
@@ -907,6 +943,8 @@ class EvidenceItem(BaseModel):
     chunk_id: str
     rerank_score: Optional[float] = 0.0
     rrf_score: Optional[float] = 0.0
+    fusion_score: Optional[float] = 0.0
+    intent_tiebreak: Optional[float] = 0.0
     dense_score: Optional[float] = 0.0
     text: str
     claim_type: Optional[str] = None
@@ -1033,7 +1071,7 @@ def chat_endpoint(req: ChatRequest):
         }
 
     # Multilingual Intent-Aware RRF Hybrid Retrieval + Calibrated Ranking
-    candidates = rrf_hybrid_retrieve(req.question, dense_k=15, bm25_k=15, candidate_k=10)
+    candidates = rrf_hybrid_retrieve(req.question, dense_k=30, bm25_k=30, candidate_k=10)
     top_evidence = rerank_candidates(req.question, candidates, final_k=req.top_k or 3)
 
     answer = verify_and_generate_grounded_answer(req.question, top_evidence)
