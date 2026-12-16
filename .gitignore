@@ -26,3 +26,7 @@ scratch/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local environment files (never commit secrets)
+.env.local
+.env*.local
