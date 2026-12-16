@@ -1429,10 +1429,12 @@ def get_wearable_logs_endpoint(user_email: str):
         "logs": logs
     }
 
-SUPABASE_URL = "https://daatopbptqmbtzckvmfy.supabase.co"
-SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhYXRvcGJwdHFtYnR6Y2t2bWZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODcwNzM5NTYsImV4cCI6MjEwMjY0OTk1Nn0.qEzqc7sJf66C93jIqKQKDIRap0Nl0KFeuLPP7MQxAbY"
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://daatopbptqmbtzckvmfy.supabase.co")
+SUPABASE_ANON_KEY = os.getenv("SUPABASE_ANON_KEY", "")
 
 def fetch_live_supabase_stats():
+    if not SUPABASE_ANON_KEY:
+        return None
     try:
         import urllib.request, json
         headers = {
