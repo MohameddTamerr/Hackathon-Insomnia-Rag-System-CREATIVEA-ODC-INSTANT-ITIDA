@@ -64,7 +64,7 @@ function renderInlineText(
               onOpenSourceInspector(evidence, matchedItem?.chunk_id);
             }
           }}
-          className="citation-pill inline-flex mx-1"
+          className="citation-pill inline-flex flex-wrap items-center max-w-full break-words mx-1"
           title="View clinical source"
         >
           <BookOpen className="w-3 h-3 text-violet-600 mr-0.5 inline" />
@@ -300,10 +300,10 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
         if (msg.sender === "user") {
           return (
             <div key={msg.id} className="flex justify-end">
-              <div className="flex items-start gap-3 max-w-[80%]">
+              <div className="flex items-start gap-3 max-w-[80%] min-w-0">
                 <div
                   dir={isAr ? "rtl" : "ltr"}
-                  className={`bg-violet-600 text-white rounded-2xl rounded-tr-sm px-5 py-3 text-sm leading-relaxed shadow-md ${
+                  className={`bg-violet-600 text-white rounded-2xl rounded-tr-sm px-5 py-3 text-sm leading-relaxed shadow-md min-w-0 break-words ${
                     isAr ? "text-right" : "text-left"
                   }`}
                 >
@@ -319,7 +319,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
         // Assistant Message Card (Matches Image 1)
         return (
-          <div key={msg.id} className="flex items-start gap-3 w-full">
+          <div key={msg.id} className="flex items-start gap-3 w-full min-w-0">
             {/* Assistant Moon Icon Avatar */}
             <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 shadow-sm border ${
               isLight ? "bg-violet-50 text-violet-600 border-violet-200" : "bg-[#2a2a55] text-violet-400 border-violet-500/30"
@@ -329,7 +329,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
             {/* Assistant Response Card */}
             <div
-              className={`flex-1 rounded-2xl rounded-tl-sm p-6 shadow-sm border flex flex-col gap-4 transition-colors ${
+              className={`flex-1 min-w-0 rounded-2xl rounded-tl-sm p-4 sm:p-6 shadow-sm border flex flex-col gap-4 transition-colors ${
                 isLight
                   ? "bg-white border-[#eef1f6] text-slate-800"
                   : "bg-[#1a1a35] border-[#2a2a4a] text-slate-200"
@@ -338,7 +338,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               {/* Response Text */}
               <div
                 dir={isAr ? "rtl" : "ltr"}
-                className={`text-sm space-y-2 ${
+                className={`text-sm space-y-2 min-w-0 break-words ${
                   isAr ? "text-right font-sans text-[14.5px] leading-7" : "text-left leading-relaxed"
                 }`}
               >
@@ -347,7 +347,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
               {/* Sources Section (Matches Image 1) */}
               {msg.evidence && msg.evidence.length > 0 && (
-                <div className={`border-t pt-3 mt-1 ${isLight ? "border-slate-100" : "border-[#2a2a4a]"}`}>
+                <div className={`border-t pt-3 mt-1 min-w-0 ${isLight ? "border-slate-100" : "border-[#2a2a4a]"}`}>
                   <div className="flex items-center justify-between mb-2.5">
                     <span className={`text-xs font-bold ${isLight ? "text-violet-900" : "text-slate-300"}`}>
                       {lang === "en" ? "Sources" : "المصادر"}
@@ -355,12 +355,12 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   </div>
 
                   {showSources && (
-                    <div className="space-y-2">
+                    <div className="space-y-2 min-w-0">
                       {msg.evidence.map((ev, eidx) => (
                         <div
                           key={eidx}
                           onClick={() => onOpenSourceInspector(msg.evidence!, ev.chunk_id)}
-                          className={`flex items-center justify-between gap-3 p-3 rounded-xl border transition-all cursor-pointer group ${
+                          className={`flex items-center justify-between gap-3 min-w-0 p-3 rounded-xl border transition-all cursor-pointer group ${
                             isLight
                               ? "bg-[#fafbff] border-[#e9ecf5] hover:border-violet-300 hover:bg-violet-50/50"
                               : "bg-[#14142a] border-[#2a2a4a] hover:border-violet-500/40"
@@ -368,7 +368,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <FileText className={`w-4 h-4 shrink-0 ${isLight ? "text-slate-500" : "text-violet-400"}`} />
-                            <span className={`text-xs font-medium truncate ${isLight ? "text-slate-800" : "text-slate-200"}`}>
+                            <span className={`text-xs font-medium min-w-0 truncate ${isLight ? "text-slate-800" : "text-slate-200"}`}>
                               {ev.source} {ev.organization ? `(${ev.organization})` : ""}
                             </span>
                           </div>
@@ -392,7 +392,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               )}
 
               {/* Bottom Action Row */}
-              <div className={`pt-2 border-t flex items-center justify-between text-xs ${
+              <div className={`pt-2 border-t flex flex-wrap items-center justify-between gap-2 text-xs ${
                 isLight ? "border-slate-100 text-slate-500" : "border-[#2a2a4a]/60 text-slate-400"
               }`}>
                 <div className="flex items-center gap-2">
@@ -464,7 +464,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
       {/* Somnus Animated Thinking & Reasoning Box (Gemini-Style) */}
       {isLoading && (
-        <div className="flex items-start gap-3 w-full animate-in fade-in duration-300">
+        <div className="flex items-start gap-3 w-full min-w-0 animate-in fade-in duration-300">
           {/* Somnus Avatar with pulsating glow */}
           <div className="relative shrink-0">
             <div className="w-8 h-8 rounded-full overflow-hidden border border-violet-500/40 shadow-md shadow-violet-500/20 animate-pulse">
@@ -482,7 +482,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
           {/* Thinking Card */}
           <div
-            className={`flex-1 rounded-2xl p-5 border transition-all ${
+            className={`flex-1 min-w-0 rounded-2xl p-4 sm:p-5 border transition-all ${
               isLight
                 ? "bg-white border-violet-100 shadow-sm"
                 : "bg-[#181a38] border-[#2c3166] shadow-lg shadow-black/20"

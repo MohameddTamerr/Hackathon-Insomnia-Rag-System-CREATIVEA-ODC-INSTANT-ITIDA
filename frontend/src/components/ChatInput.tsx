@@ -134,13 +134,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               : "اكتب سؤالك هنا..."
           }
           disabled={isLoading}
-          className={`flex-1 bg-transparent py-1.5 text-sm placeholder-slate-400 focus:outline-none ${
+          className={`flex-1 min-w-0 bg-transparent py-1.5 text-sm placeholder-slate-400 focus:outline-none ${
             isLight ? "text-slate-900" : "text-slate-100"
           } ${isInputAr ? "text-right font-sans" : "text-left"}`}
         />
 
         {/* Right Icon Actions */}
-        <div className="flex items-center gap-1.5 ml-2">
+        <div className="flex items-center gap-1.5 ml-2 shrink-0">
           {/* Live Voice Chat Mode Launcher */}
           {onOpenLiveVoice && (
             <button
