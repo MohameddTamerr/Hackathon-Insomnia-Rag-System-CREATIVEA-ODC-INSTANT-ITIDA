@@ -10,7 +10,7 @@
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js%2014-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
 [![Gemini](https://img.shields.io/badge/LLM-Gemini%202.5%20Pro-4285F4?style=for-the-badge&logo=google)](https://ai.google.dev/)
-[![BGE-M3](https://img.shields.io/badge/Embeddings-BAAI%2FBGE--M3-blueviolet?style=for-the-badge)](https://huggingface.co/BAAI/bge-m3)
+[![BGE-small](https://img.shields.io/badge/Embeddings-BAAI%2Fbge--small--en--v1.5-blueviolet?style=for-the-badge)](https://huggingface.co/BAAI/bge-small-en-v1.5)
 [![FAISS](https://img.shields.io/badge/Vector%20Store-FAISS%20Dense-FF6F00?style=for-the-badge)](https://github.com/facebookresearch/faiss)
 [![Supabase](https://img.shields.io/badge/Database-Supabase%20Postgres-3ECF8E?style=for-the-badge&logo=supabase)](https://supabase.com/)
 
@@ -58,16 +58,16 @@ Despite published consensus from the **American Academy of Sleep Medicine (AASM)
        [ Patient / Clinician Query ]
                     │
                     ▼
-     [ Hybrid Search: Dense BGE-M3 + BM25 Lexical ]
+     [ Hybrid Search: Dense BGE-small + BM25 Lexical ]
                     │
                     ▼
      [ Reciprocal Rank Fusion (RRF k=60) ]
                     │
                     ▼
-     [ BGE Cross-Encoder Reranking (Top-K) ]
+     [ Sentence-Level Evidence Reranking (Top-K) ]
                     │
                     ▼
-     [ Grounded Synthesis with Citation Verification ]
+     [ Extractive Answer: the retrieved sentences, quoted with their page ]
                     │
                     ▼
     ┌──────────────────────────────────────────────┐
@@ -89,8 +89,9 @@ Despite published consensus from the **American Academy of Sleep Medicine (AASM)
 
 ### 2. 📑 Grounded Hybrid RAG with 100% Citation Traceability
 - **Page-Preserving PDF Parsing**: Preserves exact document names, sections, and page numbers across all authoritative medical guidelines.
-- **Dense + Sparse RRF Retrieval**: Combines semantic embeddings (`BAAI/bge-m3`) with lexical token matching (`BM25Okapi`).
-- **Deep Cross-Encoder Reranking**: Re-scores retrieved chunks using `BAAI/bge-reranker-v2-m3` to eliminate false-positive context.
+- **Dense + Sparse RRF Retrieval**: Combines semantic embeddings (`BAAI/bge-small-en-v1.5`, 384-dim on CPU; `BAAI/bge-m3` only when a CUDA GPU is present) with lexical token matching (`BM25Okapi`).
+- **Sentence-Level Evidence Reranking**: Each of the ten fused candidates is split into sentences and scored by how much of the question it covers (IDF-weighted, with a bonus for recommendation statements). The best sentence becomes the quoted answer, so the passage that states the recommendation outranks the one that merely mentions the topic.
+- **Answers are quotes, not templates**: with no `GEMINI_API_KEY` the answer is the guideline's own sentence plus its document, section and page. When the retrieved passages do not cover the question, the system says so and lists the terms the corpus never mentions instead of answering.
 - **Interactive Source Inspector**: Clicking any citation pill immediately highlights the exact passage, document page, and relevance score in the slide-over inspector.
 
 ### 3. 🌙 Clinical Modules & Patient Telemetry
@@ -108,14 +109,27 @@ Despite published consensus from the **American Academy of Sleep Medicine (AASM)
 
 ## 🔬 Clinical Benchmark Evaluation
 
-Somnus was evaluated on a comprehensive **35-Question Gold Standard Clinical Insomnia Dataset** covering diagnosis, first-line interventions, CBT-I protocols, pharmacotherapy risks, and pediatric/geriatric sleep guidelines:
+Retrieval is measured with `tests/bench.py`, which runs against the index this repository ships
+(631 chunks, 5 guidelines). Every item is a question a clinician or patient would ask plus a marker
+string taken from the guideline's own wording; an item counts as a hit only when the retrieved
+passage actually contains that wording. Run it with `python3 tests/bench.py`.
 
-| Architecture | Retrieval Type | Recall@3 | Recall@5 | Precision@3 | MRR (Mean Reciprocal Rank) |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Arch K** | Lexical BM25 Only | 54.29% | 65.71% | 23.81% | 0.4496 |
-| **Arch A** | Dense BGE-M3 (FAISS) | 88.57% | 94.29% | 53.33% | 0.8262 |
-| **Arch B** | Hybrid (BM25 + BGE-M3 RRF) | 91.43% | 97.14% | 58.10% | 0.8654 |
-| **Somnus (Arch D)** | **Hybrid + BGE Cross-Encoder Reranker** | **97.14%** | **100.00%** | **69.52%** | **0.9488** |
+**20 questions, CPU, `BAAI/bge-small-en-v1.5`, top-10 retrieval:**
+
+| Architecture | Retrieval Type | Recall@3 | Recall@5 | MRR@10 |
+| :--- | :--- | :--- | :--- | :--- |
+| Arch K | Lexical BM25 only | 65.00% | 80.00% | 0.6008 |
+| Arch A | Dense FAISS (bge-small) | 55.00% | 65.00% | 0.5417 |
+| Arch B | Hybrid RRF (Dense + BM25, k=60) | 75.00% | 75.00% | 0.6610 |
+| Somnus | Hybrid RRF + sentence-level rerank | 70.00% | 80.00% | 0.7352 |
+
+The reranker trades one item of Recall@3 for a better MRR and Recall@5: it puts the passage that
+states the recommendation first more often, which is what the quoted answer needs.
+
+Earlier revisions of this README reported a 35-question table with 97.14% Recall@3 for a
+"BGE cross-encoder" architecture. That number is not reproducible from this repository: the code
+has no cross-encoder, and on a CPU box the dense index is 384-dim, which is `bge-small`, not
+`bge-m3`. The table above is what this code measures.
 
 ---
 
@@ -130,11 +144,11 @@ graph TD
     
     subgraph "Clinical CDS Retrieval Engine"
         Backend --> Preprocessor[Page-Preserving Document Chunking]
-        Backend --> Dense[BGE-M3 Dense Embeddings / FAISS]
+        Backend --> Dense[Dense Embeddings / FAISS]
         Backend --> Sparse[BM25 Lexical Index]
         Dense & Sparse --> RRF[Reciprocal Rank Fusion k=60]
-        RRF --> Reranker[BGE-Reranker-v2-m3 Cross-Encoder]
-        Reranker --> LLM[Google Gemini 2.5 Flash / Pro]
+        RRF --> Reranker[Sentence-Level Evidence Reranker]
+        Reranker --> LLM[Extractive Answer / Gemini 2.5 Flash when a key is set]
     end
     
     LLM --> VerifiedAnswer[Verified Structured Output with Citations]
@@ -144,7 +158,8 @@ graph TD
 - **Frontend**: Next.js 14 (App Router), React 18, TypeScript, TailwindCSS, Lucide Icons.
 - **Speech Engine**: Web Speech API (`SpeechRecognition`, `SpeechSynthesis`), dynamic voice matching.
 - **Backend**: Python 3.10+, FastAPI, Uvicorn, PyTorch, FAISS, Rank-BM25, PyPDF.
-- **Embeddings & Reranking**: `BAAI/bge-m3`, `BAAI/bge-reranker-v2-m3`.
+- **Embeddings**: `BAAI/bge-small-en-v1.5` (384-dim, CPU) or `BAAI/bge-m3` when CUDA is available.
+- **Reranking**: in-process sentence-level reranker (`backend/grounding.py`), no separate model.
 - **Database & Storage**: Supabase PostgreSQL, LocalStorage unified multi-tenant fallback.
 
 ---

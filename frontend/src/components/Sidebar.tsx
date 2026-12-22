@@ -220,11 +220,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               className={`ds-switch ${isLight ? "is-on" : ""}`}
               title="Toggle tone"
-              onClick={() => {
-                document.documentElement.dataset.tone =
-                  document.documentElement.dataset.tone === "flip" ? "" : "flip";
-                onToggleTheme();
-              }}
+              onClick={onToggleTheme}
             >
               <span className="ds-switch-knob" />
             </button>

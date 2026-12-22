@@ -26,6 +26,22 @@ interface ChatAreaProps {
   theme?: "dark" | "light";
 }
 
+// A crisis message, a refusal and an "insufficient evidence" answer are not clinical
+// answers, so they must not wear the clinical-answer header or list sources.
+const NON_ANSWER = ["CRISIS_SUPPORT", "OUT_OF_SCOPE", "EMERGENCY_REFUSAL", "INSUFFICIENT"];
+
+function isNonAnswer(confidence?: string): boolean {
+  return NON_ANSWER.includes(String(confidence || "").toUpperCase());
+}
+
+function headLabel(confidence: string | undefined, lang: "en" | "ar"): string {
+  const c = String(confidence || "").toUpperCase();
+  if (c === "CRISIS_SUPPORT") return lang === "en" ? "Crisis support" : "دعم الأزمة";
+  if (c === "INSUFFICIENT") return lang === "en" ? "No answer" : "لا توجد إجابة";
+  if (c === "OUT_OF_SCOPE" || c === "EMERGENCY_REFUSAL") return lang === "en" ? "Not answered" : "لم يتم الرد";
+  return lang === "en" ? "Clinical answer" : "الإجابة السريرية";
+}
+
 function isArabicText(text: string): boolean {
   return /[\u0600-\u06FF]/.test(text || "");
 }
@@ -58,12 +74,21 @@ function findEvidenceIndex(label: string, evidence?: EvidenceItem[]): number {
   return bestScore >= 3 ? best : -1;
 }
 
+// Inline markdown: **bold**, *italic*, `code`, [citation]. Everything else is literal
+// text. The old renderer only understood **bold** and left the rest of the markdown
+// visible, which is where the literal asterisks in the screenshots came from.
+const INLINE_RE = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|`[^`]+`|\[[^\]]+\])/g;
+
+function cleanInlineText(text: string): string {
+  return text.replace(/\*\*/g, "").replace(/__/g, "");
+}
+
 function renderInline(
   text: string,
   evidence?: EvidenceItem[],
   onOpen?: (evidence: EvidenceItem[], chunkId?: string) => void
 ): React.ReactNode[] {
-  const parts = text.split(/(\[[^\]]+\]|\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(INLINE_RE);
   return parts.map((part, i) => {
     if (!part) return null;
 
@@ -75,16 +100,21 @@ function renderInline(
           key={i}
           className="ds-act"
           style={{ padding: "0 2px", verticalAlign: "baseline" }}
-          title="Open source"
+          title={idx >= 0 ? `Open source ${idx + 1}` : label}
           onClick={() => evidence && onOpen && onOpen(evidence, idx >= 0 ? evidence[idx].chunk_id : undefined)}
         >
-          {idx >= 0 ? <span className="ds-fn">{idx + 1}</span> : label}
+          {idx >= 0 ? <span className="ds-fn">{idx + 1}</span> : cleanInlineText(label)}
         </button>
       );
     }
 
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if ((part.startsWith("**") && part.endsWith("**") && part.length > 4) ||
+        (part.startsWith("__") && part.endsWith("__") && part.length > 4)) {
+      return <strong key={i}>{cleanInlineText(part.slice(2, -2))}</strong>;
+    }
+
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={i}>{cleanInlineText(part.slice(1, -1))}</em>;
     }
 
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
@@ -104,7 +134,7 @@ function renderInline(
       );
     }
 
-    return <span key={i}>{part.replace(/\*\*/g, "")}</span>;
+    return <span key={i}>{cleanInlineText(part)}</span>;
   });
 }
 
@@ -117,12 +147,12 @@ function renderAnswer(
 
   raw.split("\n").forEach((line, idx) => {
     const trimmed = line.trim();
-    if (!trimmed) return;
+    if (!trimmed || /^\*+$/.test(trimmed)) return;
 
-    // "**Label:** value" or "**Label:**"
-    const labelMatch = trimmed.match(/^\*\*([^*]+?):?\*\*:?\s*(.*)$/);
-    if (labelMatch && labelMatch[1].length < 60) {
-      const label = labelMatch[1].replace(/:$/, "");
+    // "**Label:** value" or a whole-line "**Label**"
+    const labelMatch = trimmed.match(/^\*\*([^*]+?)\*\*:?\s*(.*)$/);
+    if (labelMatch && labelMatch[1].length < 80) {
+      const label = labelMatch[1].replace(/:$/, "").trim();
       const value = labelMatch[2].trim();
       out.push(
         <div key={idx} style={{ minWidth: 0 }}>
@@ -141,11 +171,11 @@ function renderAnswer(
     // citation row: "<source> | Page 23"
     const cite = body.match(/^(.*?)\s*\|\s*(?:Page|p\.)\s*(\d+)\s*$/i);
     if (cite) {
-      const idx = findEvidenceIndex(body, evidence);
+      const sourceIdx = findEvidenceIndex(body, evidence);
       out.push(
         <div key={idx} className="ds-cite-line">
-          <span className="ds-fn">{idx >= 0 ? idx + 1 : "·"}</span>
-          <span className="ds-cite-text">{cite[1].replace(/\*\*/g, "")}</span>
+          <span className="ds-fn">{sourceIdx >= 0 ? sourceIdx + 1 : "·"}</span>
+          <span className="ds-cite-text">{cleanInlineText(cite[1])}</span>
           <span className="ds-cite-page">p.&nbsp;{cite[2].padStart(2, "0")}</span>
         </div>
       );
@@ -255,6 +285,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   return (
     <div className="ds-chat">
       <div className="ds-chat-inner">
+        {messages.length === 0 && (
         <div className="ds-intro">
           <h2 className="ds-intro-title">
             {lang === "en" ? (
@@ -276,6 +307,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
             </span>
           </div>
         </div>
+        )}
 
         {messages.map((msg) => {
           const text = msg.text || msg.content || "";
@@ -330,7 +362,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
 
               <div className="ds-answer">
                 <div className="ds-answer-head">
-                  <span>{lang === "en" ? "Clinical answer" : "الإجابة السريرية"}</span>
+                  <span>{headLabel(msg.confidence, lang)}</span>
                   <span className="ds-badge">
                     {msg.confidence ? String(msg.confidence).toLowerCase() : "high"}
                   </span>
@@ -340,7 +372,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
                   {renderAnswer(text, msg.evidence, onOpenSourceInspector)}
                 </div>
 
-                {msg.evidence && msg.evidence.length > 0 && (
+                {msg.evidence && msg.evidence.length > 0 && !isNonAnswer(msg.confidence) && (
                   <div className="ds-sources">
                     <div className="ds-sources-head">
                       <span className="ds-label" style={{ margin: 0 }}>
@@ -419,7 +451,7 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
           </div>
         )}
 
-        {!isLoading && onSendMessage && (
+        {!isLoading && onSendMessage && messages.length === 0 && (
           <div className="ds-chips">
             {suggestedQuestions.map((q, i) => (
               <button key={i} className="ds-chip" onClick={() => onSendMessage(q)}>

@@ -88,32 +88,18 @@ export const SourceInspector: React.FC<SourceInspectorProps> = ({
                 <span className="ds-panel-title" style={{ margin: 0 }}>
                   {lang === "en" ? "Sleep score" : "مؤشر النوم"}
                 </span>
-                <span className="ds-ev-sec" style={{ color: "var(--accent)" }}>
-                  {lang === "en" ? "Good" : "جيد"}
+                <span className="ds-ev-sec">
+                  {lang === "en" ? "No data" : "لا توجد بيانات"}
                 </span>
               </div>
               <div className="ds-score-row">
-                <span className="ds-score">72</span>
-                <span className="ds-score-unit">{lang === "en" ? "/ 100" : "من 100"}</span>
+                <span className="ds-score">—</span>
               </div>
-              <div className="ds-metric">
-                <span>
-                  <Clock size={11} /> {lang === "en" ? "Duration" : "المدة"}
-                </span>
-                <span>6h 45m</span>
-              </div>
-              <div className="ds-metric">
-                <span>
-                  <Star size={11} /> {lang === "en" ? "Deep sleep" : "نوم عميق"}
-                </span>
-                <span>1h 20m</span>
-              </div>
-              <div className="ds-metric">
-                <span>
-                  <TrendingUp size={11} /> {lang === "en" ? "Efficiency" : "الكفاءة"}
-                </span>
-                <span>84%</span>
-              </div>
+              <p style={{ margin: "0 0 4px", color: "var(--ink-3)" }}>
+                {lang === "en"
+                  ? "No sleep log or wearable sync for this account yet. Nothing is shown until there is real data behind it."
+                  : "مفيش سجل نوم أو مزامنة ساعة على الحساب ده لحد الآن. مفيش أرقام بتتعرض قبل ما يكون فيه بيانات حقيقية."}
+              </p>
               <button
                 className="ds-link"
                 style={{ marginTop: 10 }}

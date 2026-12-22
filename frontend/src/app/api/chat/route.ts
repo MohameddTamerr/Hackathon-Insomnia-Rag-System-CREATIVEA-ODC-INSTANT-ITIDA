@@ -4,7 +4,56 @@ function isArabic(text: string): boolean {
   return /[\u0600-\u06FF]/.test(text || "");
 }
 
+// Crisis wording must reach the backend, which answers it with crisis lines. It is checked
+// before the scope gate so a message about suicide is never refused as off-topic.
+const CRISIS_PATTERNS = [
+  /\bsuicid\w*/i,
+  /\bkill(?:ing|ed|s)?\s+(?:my|him|her|them)sel(?:f|ves)\b/i,
+  /\bend(?:ing)?\s+(?:my|his|her|their)\s+(?:own\s+)?life\b/i,
+  /\btak(?:e|ing|es)\s+(?:my|his|her|their)\s+(?:own\s+)?life\b/i,
+  /\bself[-\s]?harm\w*/i,
+  /\bhurt(?:ing|s)?\s+myself\b/i,
+  /\bcut(?:ting)?\s+myself\b/i,
+  /\bwant(?:ing|ed)?\s+to\s+die\b/i,
+  /\bwanna\s+die\b/i,
+  /\bbetter\s+off\s+dead\b/i,
+  /\bdon'?t\s+want\s+to\s+(?:live|be\s+alive|wake\s+up)\b/i,
+  /\bno\s+reason\s+to\s+(?:live|go\s+on)\b/i,
+  /\boverdos(?:e|ed|ing)\b/i,
+  /انتحار/,
+  /(?:أنهي|انهي|اقتل|أقتل)\s+حياتي/,
+  /(?:اقتل|أقتل|أأذي|أؤذي|أذي)\s+نفسي/,
+  /(?:عايز|عاوز|نفسي)\s+(?:أموت|اموت)/,
+  /مش\s+(?:عايز|عاوز)\s+(?:أعيش|اعيش)/,
+];
+
+function isCrisis(query: string): boolean {
+  return CRISIS_PATTERNS.some((re) => re.test(query || ""));
+}
+
+// Whole-word domain gate. The old version used q.includes(term), so "tib" matched
+// "antibiotic", "nap" matched "naproxen" and "sol" matched "solution".
+const SHORT_SCOPE_TERMS = ["cbt", "cbt-i", "bbti", "waso", "sol", "osa", "tib", "tst", "isi", "dsm", "dsm-5", "icsd", "icsd-3", "rem", "hrv", "spo2", "nap", "naps", "z-drug", "aasm", "va/dod", "ble"];
+
+const LONG_SCOPE_TERMS = ["sleep", "insomnia", "melatonin", "trazodone", "doxepin", "zolpidem", "ramelteon", "suvorexant", "lemborexant", "daridorexant", "hypnotic", "benzodiazepine", "circadian", "parasomnia", "apnea", "snoring", "narcolepsy", "restless", "nightmare", "wakefulness", "hyperarousal", "watch", "smartwatch", "wearable", "telemetry", "biometric", "tracker", "sleepiness", "drowsiness", "stimulus", "restriction", "relaxation", "hygiene", "actigraphy", "polysomnography", "cpap", "comisa", "dyssomnia", "hypersomnia"];
+
+const ARABIC_SCOPE_TERMS = ["نوم", "النوم", "أرق", "الارق", "الأرق", "سلوكي", "معرفي", "تقييد", "مثيرات", "استرخاء", "نظافة النوم", "عادات النوم", "ميلاتونين", "ترازودون", "سوفوريكسانت", "زولبيديم", "دوكسيبين", "منوم", "منومات", "انقطاع التنفس", "اختناق النوم", "شخير", "كوميسا", "ساعة", "الساعة", "بيانات الساعة", "كفاءة النوم", "ساعات النوم", "استيقاظ", "تتبع النوم", "تحليل النوم", "مدة النوم", "مخطط النوم"];
+
+function escapeRe(term: string): string {
+  return term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const SCOPE_RE = new RegExp(
+  [
+    ...SHORT_SCOPE_TERMS.map((t) => `(?<![\\w-])${escapeRe(t)}(?![\\w-])`),
+    ...LONG_SCOPE_TERMS.map((t) => `(?<![\\w-])${escapeRe(t)}\\w*`),
+    ...ARABIC_SCOPE_TERMS.map((t) => escapeRe(t)),
+  ].join("|"),
+  "i"
+);
+
 function isSleepOrInsomniaRelated(query: string): boolean {
+  if (SCOPE_RE.test(query || "")) return true;
   const q = query.toLowerCase();
   const sleepKeywords = [
     "sleep", "insomnia", "cbt", "cbt-i", "trazodone", "melatonin", "doxepin",
@@ -34,8 +83,10 @@ export async function POST(req: NextRequest) {
     const { question, top_k = 3 } = body;
     const isAr = isArabic(question);
 
-    // Guardrail: strict out-of-scope check. This is a refusal, it carries no sources.
-    if (!isSleepOrInsomniaRelated(question)) {
+    // Guardrail: crisis first, then the out-of-scope refusal.
+    if (isCrisis(question)) {
+      // Fall through to the backend, which owns the crisis response.
+    } else if (!isSleepOrInsomniaRelated(question)) {
       return NextResponse.json({
         question,
         answer: isAr
@@ -71,8 +122,13 @@ export async function POST(req: NextRequest) {
       if (response.ok) {
         const data = await response.json();
         if (data && data.answer) {
-          const cleanAnswer = data.answer.replace(/[\uD83C-\uDBFF\uDC00-\uDFFF]|[🎯🔬📚🛡️⚠️👋💡•🚨]/g, "");
-          return NextResponse.json({ ...data, answer: cleanAnswer.trim(), status: "ok" });
+          // Strip the decorative emoji only. Bullets ("•") are markdown the renderer
+          // needs, and the old pattern also ate characters it had no business touching.
+          const cleanAnswer = String(data.answer)
+            .replace(/[🎯🔬📚🛡️⚠️👋💡🚨]/gu, "")
+            .replace(/^\s*\n/, "")
+            .trim();
+          return NextResponse.json({ ...data, answer: cleanAnswer, status: "ok" });
         }
       }
       // The backend answered with something we cannot show as a clinical answer.

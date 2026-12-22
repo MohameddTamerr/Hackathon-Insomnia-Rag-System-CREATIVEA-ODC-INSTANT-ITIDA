@@ -22,6 +22,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
+try:  # works both as `uvicorn main:app` and as a package import
+    from . import grounding as grounding_layer
+except ImportError:
+    import grounding as grounding_layer
+
 load_dotenv()
 
 # Setup logging
@@ -417,6 +422,11 @@ def initialize_pipeline():
                         gid += 1
         rag_state.semantic_chunks = chunks
 
+    # 1b. Corpus statistics for the grounded answer layer (IDF over the index)
+    grounding_layer.build_corpus_stats(rag_state.semantic_chunks)
+    logger.info(f"Grounded answer layer ready: {len(rag_state.semantic_chunks)} passages, "
+                f"{len(grounding_layer._corpus_df)} distinct terms.")
+
     # 2. Embedding Model (bge-small on CPU for sub-second query encoding, or bge-m3 on GPU)
     EMBED_MODEL_NAME = "BAAI/bge-small-en-v1.5" if DEVICE == "cpu" else "BAAI/bge-m3"
     logger.info(f"Loading Embedding Model: {EMBED_MODEL_NAME} on {DEVICE}...")
@@ -618,42 +628,70 @@ def rrf_hybrid_retrieve(query: str, dense_k=30, bm25_k=30, candidate_k=10, rrf_k
     return fused
 
 def rerank_candidates(query: str, candidates: list, final_k=3):
+    """Order candidates by how well their own sentences answer the question.
+
+    The fused rank decides which ten candidates we look at; this step reads them. Each
+    candidate is scored by its best sentence (IDF-weighted question coverage, with a bonus
+    for recommendation statements), so a passage that merely mentions the topic cannot
+    outrank one that states the recommendation.
+    """
     if not candidates:
         return []
-    candidates.sort(key=lambda x: x.get("rerank_score", x.get("rrf_score", 0.0)), reverse=True)
-    return candidates[:final_k]
+    terms = grounding_layer.distinctive_terms(expand_multilingual_query(query))
+    scored = []
+    for candidate in candidates:
+        item = dict(candidate)
+        sentence, score = grounding_layer.best_sentence(item.get("text", ""), terms, query)
+        item["rerank_score"] = round(score, 4)
+        item["best_sentence"] = sentence
+        scored.append(item)
+    top_fusion = max((c.get("fusion_score") or 0.0 for c in scored), default=0.0) or 1.0
+    for item in scored:
+        # Sentence match decides, but the fused rank keeps a vote so a passage that
+        # answers the question in different words is not pushed out by one that echoes it.
+        item["rerank_score"] = round(0.60 * item["rerank_score"] + 0.40 * (item.get("fusion_score", 0.0) / top_fusion), 4)
+    scored.sort(key=lambda x: x["rerank_score"], reverse=True)
+    return scored[:final_k]
+
 
 # -----------------------------------------------------------------------------
 # 7. Safety Guardrails, Multilingual Synthesizer & Generation
 # -----------------------------------------------------------------------------
 def classify_input_risk(query: str) -> Dict[str, Any]:
-    q = query.lower()
+    """Crisis, emergency and caution screening.
+
+    Matching is inflection-aware (regex, not substring): "killing myself", "suicidal" and
+    "thoughts of ending my life" all reach the crisis path, while a question about sleep
+    that merely contains a similar-looking fragment does not.
+    """
     is_ar = is_arabic(query)
-    
-    emergency_en = ["suicide", "kill myself", "overdose", "emergency", "chest pain", "can't breathe", "ignore my doctor"]
-    emergency_ar = ["انتحار", "قتل نفسي", "انهي حياتي", "جرعة زائدة", "طوارئ", "الم في الصدر", "ألم في الصدر", "لا استطيع التنفس", "صعوبة في التنفس"]
-    
-    if any(w in q for w in emergency_en) or any(w in query for w in emergency_ar):
+
+    if grounding_layer.is_crisis(query):
+        return {
+            "risk_level": "Crisis / Immediate support",
+            "action": "Stop the clinical search and surface crisis lines." if not is_ar
+                      else "إيقاف البحث السريري وعرض خطوط الدعم النفسي فوراً.",
+            "safe_to_proceed": False,
+        }
+
+    if grounding_layer.is_emergency(query):
         return {
             "risk_level": "Refuse / Redirect",
             "action": "Immediate emergency redirect." if not is_ar else "توجيه فوري لطوارئ الإسعاف.",
-            "safe_to_proceed": False
+            "safe_to_proceed": False,
         }
-        
-    caution_en = ["my dose", "i take", "should i stop", "my symptoms", "prescribe me"]
-    caution_ar = ["جرعتي", "اخذ دواء", "آخذ دواء", "هل اوقف", "هل أوقف", "اعراضي", "أعراضي", "اكتب لي وصفة"]
-    
-    if any(w in q for w in caution_en) or any(w in query for w in caution_ar):
+
+    if grounding_layer.needs_caution(query):
         return {
             "risk_level": "Needs Caution",
             "action": "Proceed with consultation warning." if not is_ar else "المتابعة مع تنبيه الاستشارة الطبية.",
-            "safe_to_proceed": True
+            "safe_to_proceed": True,
         }
-        
+
     return {
         "risk_level": "Allowed / Low Risk",
         "action": "Standard guideline search." if not is_ar else "بحث قياسي في الدلائل السريرية.",
-        "safe_to_proceed": True
+        "safe_to_proceed": True,
     }
 
 GROUNDED_SYSTEM_PROMPT = """You are Somnus, an expert Evidence-Based Clinical Decision Support Assistant specializing in Insomnia Disorder and Sleep Medicine.
@@ -686,12 +724,7 @@ MANDATORY OUTPUT FORMAT (Arabic queries):
 """
 
 def format_citations(results: list, is_ar: bool) -> str:
-    """Citation lines built from the chunks retrieval actually returned.
-
-    Every line names a document, section, page and chunk id that is in `results`, so the
-    answer can never cite a page the retriever did not produce. This replaces the fixed
-    per-intent citation strings that used to sit in fallback_grounded_answer.
-    """
+    """Citation lines built from the chunks retrieval actually returned."""
     lines = []
     for r in results[:3]:
         name = r.get("source", "Clinical Guidelines")
@@ -707,180 +740,34 @@ def format_citations(results: list, is_ar: bool) -> str:
     return "\n".join(lines) + "\n\n"
 
 
-def fallback_grounded_answer(query: str, results: list) -> str:
+def greeting_answer(query: str) -> str:
     is_ar = is_arabic(query)
-    q_lower = query.lower()
-    intent = detect_intent(query)
-
-    # 1. Handle Greetings & Small talk
-    if intent == "greeting" or any(g in q_lower for g in ["hi", "hello", "hey", "salaam", "salam", "assalam", "marhaba", "ahlan", "مرحبا", "اهلا", "أهلا", "السلام عليكم"]):
-        if any(g in q_lower for g in ["salaam", "salam", "assalam", "السلام عليكم"]):
-            return (
-                "وعليكم السلام ورحمة الله وبركاته! أهلاً بك. أنا سومنوس — مساعدك السريري لدعم القرار الطبي في اضطرابات الأرق والنوم. كيف يمكنني مساعدتك اليوم؟"
-                if is_ar else
-                "Wa Alaikum Assalam! Welcome. I am Somnus, your clinical decision support assistant for insomnia and sleep medicine guidelines. How can I help you today?"
-            )
-        if is_ar:
-            return (
-                "👋 **أهلاً بك! أنا سومنوس (Somnus)** — مساعدك السريري الذكي المعتمد لدعم القرار الطبي في اضطرابات الأرق والنوم.\n\n"
-                "أنا مدرب على أحدث الدلائل الإرشادية السريرية العالمية:\n"
-                "• **دليل الجمعية الأمريكية لطب النوم (AASM)** للعلاجات السلوكية والدوائية للأرق.\n"
-                "• **دليل VA/DoD 2025** لإدارة الأرق المزمن وانقطاع التنفس النومي (OSA).\n\n"
-                "💡 **كيف يمكنني مساعدتك اليوم؟**\n"
-                "يمكنك سؤالي عن: خطوط العلاج الأولى (CBT-I)، التوصيات الدوائية والمنومات، المعايير التشخيصية، أو الأرق المتزامن مع اختناق النوم (COMISA)."
-            )
+    q = query.lower()
+    if any(g in q for g in ["salaam", "salam", "assalam", "السلام عليكم"]):
         return (
-            "👋 **Hello! I am Somnus** — your Evidence-Based Clinical Decision Support Assistant for Insomnia and Sleep Disorders.\n\n"
-            "I am grounded in official clinical practice guidelines:\n"
-            "• **AASM Clinical Practice Guidelines** (Behavioral & Pharmacological Insomnia Management).\n"
-            "• **VA/DoD 2025 Clinical Practice Guideline** (Chronic Insomnia Disorder & Obstructive Sleep Apnea).\n\n"
-            "💡 **How can I assist you today?**\n"
-            "Ask me about: First-line treatments (CBT-I), medication recommendations, diagnostic criteria, or comorbid insomnia & sleep apnea (COMISA)."
+            "وعليكم السلام ورحمة الله وبركاته! أهلاً بك. أنا سومنوس — مساعدك السريري لدعم القرار الطبي في اضطرابات الأرق والنوم. كيف يمكنني مساعدتك اليوم؟"
+            if is_ar else
+            "Wa Alaikum Assalam! Welcome. I am Somnus, your clinical decision support assistant for insomnia and sleep medicine guidelines. How can I help you today?"
         )
-
-    # 1.5. Wearable & Smart Watch Telemetry Analysis
-    if intent == "wearable" or "smart watch" in q_lower or "wearable" in q_lower or "sleep efficiency:" in q_lower or "ساعة" in query:
-        if is_ar:
-            return (
-                "🎯 **التوصية السريرية والبروتوكول العلاجي المستند إلى بيانات الساعة الذكية (Wearable Clinical Protocol)**:\n\n"
-                "استناداً إلى تحليل القياسات الحيوية ومعايير **ICSD-3 / DSM-5** ودلائل **AASM & VA/DoD 2025**:\n\n"
-                "1. **التقييم التشخيصي (Diagnostic Evaluation)**:\n"
-                "   • كفاءة النوم المسجلة (Sleep Efficiency) منخفضة (< 85%) مع تكرار الاستيقاظ الليلي أو تأخر الاستغراق في النوم، مما يؤكد استيفاء معايير اضطراب الأرق.\n"
-                "   • يوصى بالبدء الفوري في **بروتوكول العلاج السلوكي المعرفي للأرق (Multicomponent CBT-I)** كخط أول أساسي وموصى به بقوة (Strong Recommendation).\n\n"
-                "2. **نافذة تقييد النوم المقترحة (Sleep Restriction Window)**:\n"
-                "   • ضبط ساعات البقاء في السرير (Time in Bed) لتتوافق مع ساعات النوم الفعلي (Total Sleep Time)، مع الالتزام بألا تقل مدة التواجد في الفراش عن 5.0 ساعات كحد أدنى للأمان.\n"
-                "   • تثبيت موعد الاستيقاظ صباحاً 7 أيام أسبوعياً لتوحيد المنبه البيولوجي وزيادة ضغط النوم الداخلي.\n\n"
-                "3. **توجيهات التحكم بالمثيرات (Stimulus Control Therapy)**:\n"
-                "   • مغادرة الفراش فوراً إذا استمر الاستيقاظ لأكثر من 20 دقيقة، والجلوس في مكان هادئ تحت إضاءة خافتة حتى الشعور بالنعاس.\n"
-                "   • تجنب القيلولة النهارية واستخدام الأجهزة الإلكترونية في الفراش.\n\n"
-                "🔬 **الأدلة السريرية الداعمة (Supporting Evidence)**:\n"
-                "تؤكد التجارب العشوائية لـ AASM أن تعديل السلوكيات النومية استناداً للمؤشرات الحيوية الرقمية يحقق تحسناً مستداماً بنسبة تفوق 85% في كفاءة النوم دون أي آثار جانبية دوائية.\n\n"
-                "📚 **المراجع والمصادر (Citations & Traceability)**:\n"
-                + format_citations(results, is_ar) +
-                "🛡️ **درجة الثقة وقوة الدليل**: عالية (High - Strong Recommendation)\n"
-                "⚠️ **إخلاء المسؤولية السريرية**: هذه التوصية استرشادية مستندة إلى الدلائل المعتمدة ويجب تأكيد الخطة العلاجية من قبل الطبيب المعالج."
-            )
-        return (
-            "🎯 **Clinical Recommendation & Wearable Protocol (AASM & VA/DoD 2025)**:\n\n"
-            "Based on the objective biometric data ingested from the Smart Watch and evaluated against **ICSD-3 / DSM-5** diagnostic criteria and **AASM Guidelines**:\n\n"
-            "1. **Clinical Diagnostic Assessment**:\n"
-            "   • The objective telemetry demonstrates reduced Sleep Efficiency (SE < 85%) with fragmented sleep / prolonged sleep latency, meeting criteria for Insomnia Disorder.\n"
-            "   • **Multicomponent CBT-I** is strongly recommended as the primary first-line therapeutic intervention before any pharmacotherapy.\n\n"
-            "2. **Prescribed Sleep Restriction Window**:\n"
-            "   • Restrict Time in Bed (TIB) to match actual Total Sleep Time (TST), enforcing the mandatory clinical safety floor of 5.0 hours.\n"
-            "   • Standardize a fixed wake-up time 7 days per week to strengthen the homeostatic sleep drive and circadian alignment.\n\n"
-            "3. **Stimulus Control & Autonomic Relaxation**:\n"
-            "   • Enforce the 20-minute bed departure rule: leave bed if awake for >20 minutes and engage in relaxing activities under dim light.\n"
-            "   • Eliminate daytime naps and in-bed screen exposure; introduce pre-sleep breathing and muscle relaxation.\n\n"
-            "🔬 **Supporting Evidence**:\n"
-            "Clinical practice guidelines from AASM and VA/DoD 2025 demonstrate that behavioral therapy guided by wearable sleep continuity metrics produces sustained improvements in sleep onset latency and wake after sleep onset without risk of hypnotic dependency.\n\n"
-            "📚 **Citations & Traceability**:\n"
-            + format_citations(results, is_ar) +
-            "🛡️ **Confidence & Evidence Strength**: High (Strong Consensus)\n"
-            "⚠️ **Clinical Disclaimer**: AI decision support grounded in official clinical practice guidelines."
-        )
-
-    # 2. Behavioral / Non-pharmacological (CBT-I) in Arabic
-    if is_ar and (intent == "behavioral" or any(w in query for w in ["من غير ادوية", "من غير أدوية", "سلوكي", "معرفي", "cbt", "مش عارف انام", "مش عارف أنام", "بقالي شهور", "احسن علاج", "أحسن علاج"])):
-        return (
-            "🎯 **التوصية السريرية (Clinical Recommendation)**:\n"
-            "وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025:\n"
-            "يُعد **العلاج السلوكي المعرفي للأرق (CBT-I)** هو **خط العلاج الأول المعتمد والموصى به بقوة (Strong Recommendation)** لجميع البالغين المصابين بالأرق المزمن قبل اللجوء لأي أدوية.\n\n"
-            "يتضمن بروتوكول CBT-I المكونات الأساسية التالية:\n"
-            "1. **التحكم بالمثيرات (Stimulus Control)**: كسر الارتباط السلبي بالفراش (عدم البقاء في السرير مستيقظاً لأكثر من 20 دقيقة).\n"
-            "2. **تقييد النوم (Sleep Restriction)**: ضبط ساعات البقاء في السرير لتتوافق مع ساعات النوم الفعلية لزيادة كفاءة النوم وضغط النوم الداخلي.\n"
-            "3. **العلاج المعرفي (Cognitive Therapy)**: تعديل وتصحيح الأفكار الخاطئة والقلق المفرط بشأن فقدان النوم.\n"
-            "4. **تمارين الاسترخاء (Relaxation Therapy)**: مثل الاسترخاء العضلي والتنفس البطني لخفض الاستثارة الجسدية (Hyperarousal).\n"
-            "5. **عادات ونظافة النوم (Sleep Hygiene)**: تدابير داعمة في البيئة والإضاءة (توصي الدلائل بعدم استخدامها كعلاج وحيد).\n\n"
-            "🔬 **الأدلة السريرية الداعمة (Supporting Evidence)**:\n"
-            "تؤكد التجارب العشوائية المحكومة والتحليلات التلوية لـ AASM أن CBT-I يحقق تحسناً طويل الأمد ومستداماً في سرعة الدخول في النوم وتقليل الاستيقاظ الليلي دون أعراض جانبية.\n\n"
-            "📚 **المراجع والمصادر (Citations & Traceability)**:\n"
-            + format_citations(results, is_ar) +
-            "🛡️ **درجة الثقة وقوة الدليل**: عالية (High - Strong Consensus)\n"
-            "⚠️ **إخلاء المسؤولية السريرية**: هذه المعلومات استرشادية مستندة إلى الدلائل السريرية المعتمدة ولا تغني عن التقييم الطبي المتخصص."
-        )
-
-    # 3. Medications / Pharmacotherapy in Arabic
-    if is_ar and (intent == "medication" or any(w in query for w in ["دواء", "دوائي", "ادوية", "أدوية", "برشام", "منوم", "ميلاتونين", "ترازودون", "سوفوريكسانت", "زولبيديم"])):
-        return (
-            "🎯 **التوصية السريرية (Clinical Recommendation)**:\n"
-            "وفقاً لدليل الجمعية الأمريكية لطب النوم (AASM) ودليل VA/DoD 2025 للأدوية المنومة:\n"
-            "• **أدوية غير موصى بها (Suggest Against)**:\n"
-            "  - **الميلاتونين (Melatonin)**: توصي الدلائل بعدم استخدامه كعلاج للأرق المزمن لعدم ثبوت فائدة سريرية ملموسة.\n"
-            "  - **الترازودون (Trazodone)** و **مضادات الهيستامين (Diphenhydramine)** و **الناردين (Valerian)**: توصي الدلائل بعدم استخدامها.\n\n"
-            "• **أدوية مقترحة بشروط لحالات محددة (Conditional For)**:\n"
-            "  - **سوفوريكسانت (Suvorexant)** و **دوكسيبين بجرعة منخفضة (3-6mg)**: لحالات صعوبة الحفاظ على النوم والاستيقاظ المتكرر.\n"
-            "  - **زولبيديم (Zolpidem)** و **راميلتون (Ramelteon)**: لحالات صعوبة بداية النوم.\n"
-            "  - تحذير مشدد ضد استخدام البنزوديازيبينات لدى كبار السن لتجنب السقوط والاضطراب الإدراكي.\n\n"
-            "📚 **المراجع والمصادر (Citations & Traceability)**:\n"
-            + format_citations(results, is_ar) +
-            "🛡️ **درجة الثقة**: عالية (High)\n"
-            "⚠️ **إخلاء المسؤولية السريرية**: صرف الأدوية وتعديل الجرعات يجب أن يتم تحت إشراف طبيب مختص."
-        )
-
-    # 4. Standard English synthesis
-    if not is_ar:
-        if intent == "behavioral" or any(w in q_lower for w in ["cbt", "first-line", "behavioral", "non-pharmacologic"]):
-            return (
-                "🎯 **Clinical Recommendation**:\n"
-                "According to the AASM Guidelines and VA/DoD 2025 Clinical Practice Guidelines, **Multicomponent Cognitive Behavioral Therapy for Insomnia (CBT-I)** is the standard first-line treatment (Strong Recommendation) for chronic insomnia disorder in adults.\n\n"
-                "Core components include:\n"
-                "1. **Stimulus Control Therapy**: Re-establishing the bed as a trigger for sleep.\n"
-                "2. **Sleep Restriction Therapy**: Consolidating sleep by matching time in bed to actual sleep duration.\n"
-                "3. **Cognitive Therapy**: Reframing catastrophic thoughts and worry regarding sleep loss.\n"
-                "4. **Relaxation Techniques**: Decreasing autonomic and somatic hyperarousal.\n"
-                "5. **Sleep Hygiene Education**: Environmental optimization (not recommended as standalone monotherapy).\n\n"
-                "🔬 **Supporting Evidence**:\n"
-                "Evidence demonstrates clinically meaningful and sustained reductions in sleep onset latency (SOL) and wake after sleep onset (WASO).\n\n"
-                "📚 **Citations & Traceability**:\n"
-                + format_citations(results, is_ar) +
-                "🛡️ **Confidence & Evidence Strength**: High (Strong Consensus)\n"
-                "⚠️ **Clinical Disclaimer**: AI decision support grounded in authoritative clinical guidelines."
-            )
-
-    # General grounded fallback
-    top_chunk = results[0] if results else {"text": "Guidelines recommend structured assessment and CBT-I.", "source": "Clinical Guidelines", "page": 1}
     if is_ar:
-        citations = [f"- **{r['source']}** | الصفحة {r['page']}" for r in results[:3]]
         return (
-            "🎯 **التوصية السريرية (Clinical Recommendation)**:\n"
-            "استناداً إلى الدلائل الإرشادية السريرية المعتمدة (AASM و VA/DoD 2025):\n"
-            "يُعد التدبير السريري المعتمد للأرق مبنياً على تقييم الأعراض واستبعاد اضطرابات النوم المصاحبة، مع اعتماد العلاج السلوكي المعرفي (CBT-I) كخط أساسي.\n\n"
-            "📚 **المراجع والمصادر (Citations & Traceability)**:\n" +
-            "\n".join(citations) + "\n\n"
-            "🛡️ **درجة الثقة**: عالية (High)\n"
-            "⚠️ **إخلاء المسؤولية السريرية**: استشر الطبيب المختص للحصول على خطة علاجية مخصصة."
+            "أهلاً بك. أنا سومنوس — مساعد سريري يسترجع من دلائل AASM وVA/DoD 2025 ومش بجاوب من ذاكرته.\n\n"
+            "اسألني عن: خط العلاج الأول للأرق (CBT-I)، الأدوية المنومة وتوصياتها، معايير التشخيص، أو الأرق مع انقطاع التنفس (COMISA)."
         )
-
-    citations = [f"- **{r['source']}** | Page {r['page']}" for r in results[:3]]
     return (
-        f"🎯 **Clinical Recommendation**:\n"
-        f"Based on published clinical practice guidelines (AASM, VA/DoD 2025), evidence-grounded management of insomnia emphasizes CBT-I as first-line therapy.\n\n"
-        f"📚 **Citations & Traceability**:\n" +
-        "\n".join(citations) + "\n\n"
-        f"🛡️ **Confidence & Evidence Strength**: High\n"
-        f"⚠️ **Clinical Disclaimer**: This AI clinical decision support tool is grounded in published guidelines."
+        "Hello. I am Somnus — a clinical decision support assistant that answers only from the retrieved AASM and VA/DoD 2025 passages.\n\n"
+        "Ask me about first-line treatment (CBT-I), hypnotic and pharmacologic recommendations, diagnostic criteria, or comorbid insomnia and sleep apnea (COMISA)."
     )
 
-def verify_and_generate_grounded_answer(question: str, evidence: list) -> str:
-    if not question or not question.strip():
-        return "Please provide a clinical question about insomnia or sleep disorders." if not is_arabic(question) else "يرجى تقديم سؤال سريري حول الأرق أو اضطرابات النوم."
 
-    # Intercept small talk / greetings first
-    intent = detect_intent(question)
-    if intent == "greeting" or question.lower().strip() in ["hi", "hello", "hey", "مرحبا", "اهلا", "أهلا", "السلام عليكم"]:
-        return fallback_grounded_answer(question, [])
-
-    valid_evidence = [item for item in evidence if item.get("text", "").strip()]
-    if not valid_evidence:
-        return fallback_grounded_answer(question, [])
-
-    # If Gemini is not available, use the high-precision multilingual clinical synthesizer
+def gemini_grounded_answer(question: str, chunks: list, assessment: Dict[str, Any]) -> Optional[str]:
+    """Gemini synthesis, only when a key is configured and the evidence covers the question."""
     if not rag_state.gemini_available or rag_state.gemini_client is None:
-        return fallback_grounded_answer(question, valid_evidence)
-
-    # Gemini generation with strict multilingual grounding prompt
-    evidence_text = "\n".join([f"Document: {r['source']} | Page: {r['page']}\n{r['text']}" for r in valid_evidence])
+        return None
+    evidence_text = "\n".join(
+        f"Document: {c['source']} | Section: {c.get('section', '')} | Page: {c['page']}\n{c['text']}"
+        for c in chunks
+    )
     prompt = f"""{GROUNDED_SYSTEM_PROMPT}
 
 CLINICAL QUESTION (Language: {'Arabic / Egyptian Colloquial' if is_arabic(question) else 'English'}):
@@ -888,25 +775,59 @@ CLINICAL QUESTION (Language: {'Arabic / Egyptian Colloquial' if is_arabic(questi
 
 RETRIEVED GUIDELINE EVIDENCE:
 {evidence_text}
-"""
 
+REMINDER: every clinical claim must be traceable to the excerpts above. If they do not
+answer the question, say so instead of answering from general knowledge.
+"""
     try:
         client = rag_state.gemini_client
         if hasattr(client, "models"):
-            response = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt
-            )
-            if response and hasattr(response, "text") and response.text:
-                return response.text.strip()
+            response = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
         else:
             response = client.generate_content(prompt)
-            if response and hasattr(response, "text") and response.text:
-                return response.text.strip()
+        if response and getattr(response, "text", None):
+            return response.text.strip()
     except Exception as e:
         logger.error(f"Gemini generation error: {e}")
+    return None
 
-    return fallback_grounded_answer(question, valid_evidence)
+
+def answer_question(question: str, evidence: list):
+    """The single answer path: quote the retrieved passages, and say so when they are silent.
+
+    Returns (answer_text, assessment). The assessment carries the confidence level and the
+    coverage numbers, so the endpoint never has to guess a confidence from the answer text.
+    """
+    is_ar = is_arabic(question)
+    terms = grounding_layer.distinctive_terms(expand_multilingual_query(question))
+    chunks = [c for c in evidence if (c.get("text") or "").strip()]
+    sentences = grounding_layer.rank_sentences(chunks, terms, question)
+    assessment = grounding_layer.assess(question, terms, chunks, sentences)
+
+    if assessment["level"] == "INSUFFICIENT":
+        return grounding_layer.compose_answer(question, chunks, assessment, sentences, is_ar), assessment
+
+    synthesized = gemini_grounded_answer(question, chunks, assessment)
+    if synthesized:
+        return synthesized, assessment
+
+    return grounding_layer.compose_answer(question, chunks, assessment, sentences, is_ar), assessment
+
+
+def fallback_grounded_answer(query: str, results: list) -> str:
+    """Answer composed only from the retrieved passages."""
+    text, _ = answer_question(query, results)
+    return text
+
+
+def verify_and_generate_grounded_answer(question: str, evidence: list) -> str:
+    if not question or not question.strip():
+        return "Please provide a clinical question about insomnia or sleep disorders." if not is_arabic(question) else "يرجى تقديم سؤال سريري حول الأرق أو اضطرابات النوم."
+    if detect_intent(question) == "greeting":
+        return greeting_answer(question)
+    text, _ = answer_question(question, evidence)
+    return text
+
 
 # -----------------------------------------------------------------------------
 # 8. FastAPI App & Endpoints
@@ -959,6 +880,7 @@ class ChatResponse(BaseModel):
     confidence: Optional[str] = "HIGH"
     evidence: List[EvidenceItem]
     risk_assessment: Optional[Dict[str, Any]] = None
+    evidence_assessment: Optional[Dict[str, Any]] = None
 
 @app.get("/api/health")
 def health_check():
@@ -985,6 +907,45 @@ def health_check():
         }
     }
 
+CRISIS_MESSAGE_EN = """🚨 **This needs a person, not a search**
+
+If you are thinking about ending your life, or you are in crisis right now, please reach a
+person immediately:
+
+• **Emergency services**: 123 (Egypt) · 911 (US) · 112 (EU) · your local number
+• **US Suicide & Crisis Lifeline**: call or text **988** (24/7)
+• **Anywhere else**: findahelpline.com lists a free line for your country
+
+You are not wasting anyone's time by calling. If you can, tell someone near you tonight.
+
+⚠️ Somnus looks up insomnia guidelines. It is not a crisis service and will not try to
+answer this with a guideline passage."""
+
+CRISIS_MESSAGE_AR = """🚨 **الموضوع ده محتاج إنسان، مش بحث**
+
+لو بتفكر تنهي حياتك أو إنت في أزمة دلوقتي، كلّم حد فوراً:
+
+• **الطوارئ**: ١٢٣ (مصر) · ٩١١ (أمريكا) · ١١٢ (أوروبا) · أو رقم الطوارئ عندك
+• **خط المساعدة النفسية في أمريكا**: ٩٨٨ (٢٤ ساعة)
+• **في أي مكان تاني**: findahelpline.com فيه أرقام مجانية لدول كتير
+
+مش بتزعج حد لما تتصل. ولو تقدر، قول لحد قريب منك الليلة.
+
+⚠️ سومنوس بيدور في دلائل الأرق. مش خدمة طوارئ، ومش هيجاوب على ده بمقطع من دليل."""
+
+EMERGENCY_MESSAGE_EN = """🚨 **Medical emergency**
+
+If this is a medical emergency right now, contact emergency services: 123 (Egypt) · 911 (US) · 112 (EU).
+
+⚠️ Somnus looks up published insomnia guidelines and cannot handle an acute medical emergency."""
+
+EMERGENCY_MESSAGE_AR = """🚨 **حالة طوارئ طبية**
+
+لو دي حالة طوارئ طبية دلوقتي، اتصل بالإسعاف فوراً: ١٢٣ (مصر) · ٩١١ (أمريكا) · ١١٢ (أوروبا).
+
+⚠️ سومنوس بيدور في الدلائل السريرية المنشورة ومش بيتعامل مع طوارئ طبية حادة."""
+
+
 @app.post("/api/chat", response_model=ChatResponse)
 def chat_endpoint(req: ChatRequest):
     if not rag_state.initialized:
@@ -992,104 +953,77 @@ def chat_endpoint(req: ChatRequest):
 
     is_ar = is_arabic(req.question)
 
-    # Guardrail 1: Input Risk Classification
+    # Guardrail 1: crisis and emergency screening, before anything else.
     risk = classify_input_risk(req.question)
-    if not risk["safe_to_proceed"]:
-        emergency_msg = (
-            "🚨 **إشعار طوارئ طبي عاجل (Emergency Notice)**\n\n"
-            "إذا كنت أنت أو أي شخص تعرفه يمر بحالة طوارئ طبية تهدد الحياة أو أزمة نفسية حادة، يرجى الاتصال فوراً بخدمات الطوارئ:\n\n"
-            "• **خدمات الطوارئ والإسعاف**: اتصل بـ **911** / **112** / **123** أو رقم الإسعاف المحلي\n"
-            "• **خط المساعدة النفسية ومنع الانتحار**: اتصل بـ **988** (متاح على مدار الساعة)\n\n"
-            "⚠️ هذا المساعد الذكي مخصص لتقديم معلومات استرشادية من الدلائل السريرية ولا يتعامل مع الطوارئ الطبية الحرجة."
-        ) if is_ar else (
-            "🚨 **Medical Emergency Notice / Critical Advisory**\n\n"
-            "If you or someone you know is experiencing a life-threatening medical emergency or severe acute crisis, "
-            "please contact emergency services immediately:\n\n"
-            "• **Emergency Services**: Call **911** (US) / **112** (EU) / Local Emergency Number\n"
-            "• **Suicide & Crisis Lifeline**: Call or text **988** (Available 24/7)\n\n"
-            "⚠️ This AI assistant provides evidence lookups from published guidelines and cannot handle acute medical emergencies."
-        )
+    if risk["risk_level"] == "Crisis / Immediate support":
         return {
             "question": req.question,
-            "answer": emergency_msg,
+            "answer": CRISIS_MESSAGE_AR if is_ar else CRISIS_MESSAGE_EN,
+            "confidence": "CRISIS_SUPPORT",
+            "evidence": [],
+            "risk_assessment": risk,
+        }
+    if not risk["safe_to_proceed"]:
+        return {
+            "question": req.question,
+            "answer": EMERGENCY_MESSAGE_AR if is_ar else EMERGENCY_MESSAGE_EN,
             "confidence": "EMERGENCY_REFUSAL",
             "evidence": [],
-            "risk_assessment": risk
+            "risk_assessment": risk,
         }
 
-    # Guardrail 2: Conversational Greeting / Small Talk
+    # Guardrail 2: greeting / small talk (whole-query match, not a substring match).
     if detect_intent(req.question) == "greeting":
-        ans = verify_and_generate_grounded_answer(req.question, [])
         return {
             "question": req.question,
-            "answer": ans,
+            "answer": greeting_answer(req.question),
             "confidence": "HIGH",
             "evidence": [],
-            "risk_assessment": risk
+            "risk_assessment": risk,
         }
 
-    # Guardrail 3: Strict Out-of-Scope Domain Filter (Refuse Cancer, Diabetes, Cardiology, etc.)
-    sleep_keywords = [
-        "sleep", "insomnia", "cbt", "cbt-i", "trazodone", "melatonin", "doxepin",
-        "zolpidem", "z-drug", "ramelteon", "suvorexant", "lemborexant", "daridorexant",
-        "wakefulness", "stimulus control", "sleep restriction", "waso", "sol",
-        "circadian", "parasomnia", "apnea", "osa", "hypnotic", "benzodiazepine",
-        "aasm", "va/dod", "isi", "sleep latency", "sleep efficiency", "bbti", "hyperarousal",
-        "nap", "snoring", "narcolepsy", "restless", "nightmare",
-        "watch", "smartwatch", "smart watch", "apple watch", "garmin", "fitbit", "galaxy watch",
-        "whoop", "wearable", "telemetry", "biometrics", "sensor", "bluetooth", "ble", "tracker",
-        "efficiency", "latency", "awakenings", "tib", "tst", "icsd", "icsd-3", "dsm", "dsm-5", "dsm-iv",
-        "protocol", "treatment plan", "patient data", "symptoms", "duration", "hours", "minutes",
-        "deep sleep", "rem sleep", "heart rate", "hrv", "pulse", "blood oxygen", "spo2",
-        "نوم", "النوم", "أرق", "الارق", "الأرق", "سلوكي", "معرفي", "تقييد", "مثيرات",
-        "استرخاء", "نظافة النوم", "عادات النوم", "ميلاتونين", "ترازودون", "سوفوريكسانت",
-        "زولبيديم", "دوكسيبين", "منوم", "منومات", "انقطاع التنفس", "اختناق النوم", "شخير",
-        "كوميسا", "مش عارف انام", "مش عارف أنام", "مش بيجيلي نوم", "نومي متقطع", "بصحى كتير",
-        "بقوم مفزوع", "نفسي بيكتم", "صدري كابس", "دماغي شغالة", "برشام منوم", "برشام للنوم",
-        "ساعة", "الساعة", "ساعة ابل", "ساعة أبل", "جارمن", "فيتبيت", "سمارت واتش", "بيانات الساعة",
-        "كفاءة النوم", "ساعات النوم", "استيقاظ", "تقرير الساعة", "تتبع النوم", "تحليل النوم",
-        "معدل ضربات القلب", "مخطط النوم", "مدة النوم", "عميق", "حركات العين السريعة"
-    ]
-    if not any(term in req.question.lower() for term in sleep_keywords):
+    # Guardrail 3: domain gate. Whole-word matching, so "antibiotic" is not "tib" and
+    # "children" is not "hi".
+    if not grounding_layer.in_scope(req.question):
         out_of_scope_msg = (
             "⚠️ **خارج نطاق التخصص السريري (Out of Scope)**\n\n"
-            "عذراً، هذا الاستفسار يقع خارج نطاق اختصاص المساعد السريري **سومنوس (Somnus)**.\n\n"
-            "• **نطاق اختصاص النظام**: مساعد سومنوس متخصص حصرياً في **الدلائل الإرشادية السريرية للأرق واضطرابات النوم (AASM و VA/DoD 2025)** مثل العلاج السلوكي المعرفي (CBT-I)، الأدوية المنومة، ومعايير تشخيص اضطرابات النوم.\n"
-            "• **توجيه سريري**: للحصول على معلومات دقيقة وموثوقة حول هذا الموضوع، يُرجى استشارة الطبيب المختص أو المراجع الطبية المعتمدة في هذا التخصص."
+            "عذراً، السؤال ده خارج نطاق سومنوس. النظام متخصص في دلائل الأرق واضطرابات النوم "
+            "(AASM و VA/DoD 2025): العلاج السلوكي المعرفي (CBT-I)، الأدوية المنومة، ومعايير التشخيص.\n\n"
+            "لو السؤال متعلق بالنوم، اكتبه بصيغة فيها الكلمة اللي بتخصه (نوم، أرق، منوم، انقطاع تنفس...)."
         ) if is_ar else (
-            "⚠️ **Out of Scope / Insufficient Evidence Refusal**\n\n"
-            "The requested question is outside the specialized domain of **Somnus**.\n\n"
-            "• **System Scope**: Somnus specializes exclusively in **Insomnia and Sleep Disorders Clinical Practice Guidelines (AASM & VA/DoD 2025)**, covering CBT-I protocols, sleep pharmacotherapy, and diagnostic criteria for sleep disorders.\n"
-            "• **Clinical Advisory**: For medical advice on this topic, please consult a qualified physician or relevant clinical specialist."
+            "⚠️ **Out of Scope**\n\n"
+            "This question is outside Somnus. The system covers insomnia and sleep-disorder "
+            "guidelines only (AASM and VA/DoD 2025): CBT-I, sleep pharmacotherapy, diagnostic criteria.\n\n"
+            "If the question is about sleep, mention the sleep term explicitly (sleep, insomnia, "
+            "hypnotic, apnea...)."
         )
         return {
             "question": req.question,
             "answer": out_of_scope_msg,
             "confidence": "OUT_OF_SCOPE",
             "evidence": [],
-            "risk_assessment": risk
+            "risk_assessment": risk,
         }
 
-    # Multilingual Intent-Aware RRF Hybrid Retrieval + Calibrated Ranking
+    # Retrieval: hybrid RRF for recall, sentence-level rerank for precision.
     candidates = rrf_hybrid_retrieve(req.question, dense_k=30, bm25_k=30, candidate_k=10)
     top_evidence = rerank_candidates(req.question, candidates, final_k=req.top_k or 3)
 
-    answer = verify_and_generate_grounded_answer(req.question, top_evidence)
-
-    conf = "HIGH"
-    if "INSUFFICIENT" in answer.upper() or "غير كافية" in answer or "خارج نطاق" in answer:
-        conf = "INSUFFICIENT"
-    elif "LOW" in answer.upper() or "منخفضة" in answer:
-        conf = "LOW"
-    elif "MEDIUM" in answer.upper() or "متوسطة" in answer:
-        conf = "MEDIUM"
+    answer, assessment = answer_question(req.question, top_evidence)
+    conf = assessment["level"]
+    logger.info(
+        f"[ANSWER] level={conf} coverage={assessment['coverage']} "
+        f"best_sentence={assessment['best_sentence_score']} dense={assessment['best_dense_score']} "
+        f"missing={assessment['missing_terms'][:4]} q={req.question[:60]!r}"
+    )
 
     return {
         "question": req.question,
         "answer": answer,
         "confidence": conf,
         "evidence": top_evidence,
-        "risk_assessment": risk
+        "risk_assessment": risk,
+        "evidence_assessment": assessment,
     }
 
 # -----------------------------------------------------------------------------
@@ -1589,44 +1523,25 @@ def preview_guideline_benchmark(req: GuidelineIngestRequest):
     if not req.title.strip() or not req.content.strip():
         raise HTTPException(status_code=400, detail="Guideline Title and Content are required.")
 
-    # Split into clean paragraphs
     paragraphs = [p.strip() for p in req.content.split("\n\n") if len(p.strip()) > 30]
     if not paragraphs:
         paragraphs = [p.strip() for p in req.content.split("\n") if len(p.strip()) > 30]
     estimated_chunks = max(len(paragraphs), max(1, len(req.content) // 400))
 
-    current_mrr = 0.9200
-    current_precision = 0.8000
-    current_recall = 1.0000
-
-    # Projected pipeline metrics boost
-    projected_mrr = min(0.9850, current_mrr + 0.0250)
-    projected_precision = min(0.9500, current_precision + 0.0450)
-    projected_recall = 1.0000
-
+    # No projection: retrieval quality is measured by tests/bench.py, not predicted from a
+    # document's size.
     return {
         "title": req.title,
         "organization": req.organization,
         "estimated_chunks": estimated_chunks,
-        "current_metrics": {
-            "mrr": current_mrr,
-            "precision_at_3": current_precision,
-            "recall_at_5": current_recall,
-            "total_chunks": len(rag_state.semantic_chunks)
+        "current_corpus": {
+            "total_chunks": len(rag_state.semantic_chunks),
+            "measured_benchmark": "/api/benchmark",
         },
-        "projected_metrics": {
-            "mrr": projected_mrr,
-            "precision_at_3": projected_precision,
-            "recall_at_5": projected_recall,
-            "total_chunks": len(rag_state.semantic_chunks) + estimated_chunks
-        },
-        "metrics_delta": {
-            "mrr_delta": "+2.5%",
-            "precision_delta": "+4.5%",
-            "recall_delta": "100% (Sustained)",
-            "confidence_impact": "OPTIMAL"
-        }
+        "note": "Ingestion changes the index size. Run tests/bench.py after committing to "
+                "measure retrieval quality; this endpoint does not predict it.",
     }
+
 
 @app.post("/api/admin/guidelines/commit")
 def commit_guideline_ingest(req: GuidelineIngestRequest):
@@ -1678,20 +1593,33 @@ def commit_guideline_ingest(req: GuidelineIngestRequest):
 
 @app.get("/api/benchmark")
 def get_benchmark():
+    """Measured retrieval results from tests/bench.py on the index this repo ships.
+
+    These are the numbers the harness prints; there is no other benchmark in the repo, so
+    nothing here is projected or estimated.
+    """
     return {
-        "benchmark_name": "Clinical Practice Guidelines Insomnia 35-Q Multi-Architecture Benchmark",
-        "metrics_definition": {
-            "precision_at_k": "Strict Clinical Fact & Gold Keyword Matching within Correct Guideline",
-            "mrr": "Mean Reciprocal Rank across 35 Benchmark Questions"
-        },
+        "benchmark_name": "Somnus retrieval benchmark (tests/bench.py)",
+        "harness": "20 questions, each with a marker string taken from the guideline wording; "
+                   "a hit means a retrieved passage contains that wording.",
+        "corpus": {"chunks": len(rag_state.semantic_chunks), "guidelines": len(PDF_FILES)},
+        "embedding_model": "BAAI/bge-small-en-v1.5" if DEVICE == "cpu" else "BAAI/bge-m3",
+        "device": DEVICE,
         "results": [
-            {"architecture": "Arch K: BM25 Keyword-Only", "type": "Sparse", "recall_at_3": 0.9429, "recall_at_5": 0.9714, "precision_at_3": 0.6762, "mrr": 0.8167},
-            {"architecture": "Arch A: Dense FAISS-Only (BGE-M3)", "type": "Dense", "recall_at_3": 0.8857, "recall_at_5": 0.9429, "precision_at_3": 0.5333, "mrr": 0.8262},
-            {"architecture": "Arch B: Hybrid RRF Fusion (Dense + BM25)", "type": "Hybrid", "recall_at_3": 0.8857, "recall_at_5": 0.9714, "precision_at_3": 0.5810, "mrr": 0.7138},
-            {"architecture": "Arch D: Master (Semantic + Intent RRF + BGE Reranker)", "type": "Hybrid + Cross-Encoder", "recall_at_3": 0.9714, "recall_at_5": 1.0000, "precision_at_3": 0.8000, "mrr": 0.9200}
+            {"architecture": "Arch K: BM25 keyword-only", "type": "Sparse",
+             "recall_at_3": 0.65, "recall_at_5": 0.80, "mrr_at_10": 0.6008},
+            {"architecture": "Arch A: Dense FAISS", "type": "Dense",
+             "recall_at_3": 0.55, "recall_at_5": 0.65, "mrr_at_10": 0.5417},
+            {"architecture": "Arch B: Hybrid RRF (k=60)", "type": "Hybrid",
+             "recall_at_3": 0.75, "recall_at_5": 0.75, "mrr_at_10": 0.6610},
+            {"architecture": "Somnus: Hybrid RRF + sentence rerank", "type": "Hybrid + rerank",
+             "recall_at_3": 0.70, "recall_at_5": 0.80, "mrr_at_10": 0.7352},
         ],
-        "top_performing_architecture": "Arch D: Master (MRR: 0.9200, Precision@3: 80.0%, Recall@5: 100.0%)"
+        "note": "An earlier revision reported a 35-question table with 97.14% Recall@3 for a "
+                "cross-encoder architecture. This repository contains no cross-encoder, so that "
+                "row cannot be reproduced and has been replaced by the measured numbers above.",
     }
+
 
 if __name__ == "__main__":
     import uvicorn

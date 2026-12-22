@@ -14,7 +14,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className="dark" data-tone="flip">
       <head>
         {/* Fonts are self-hosted: see design-fonts.css */}
         {/* Anti-FOUC Zero Flash Theme Initialization Script */}
@@ -22,25 +22,22 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
-
+                // One theme switch: data-tone drives the design tokens, the legacy
+                // light-theme class drives the remaining navy components.
                 try {
-                  var t = localStorage.getItem('somnus_theme');
-                  if (t === 'light') {
-                    document.documentElement.classList.remove('dark');
-                    document.documentElement.classList.add('light');
-                    if (document.body) document.body.classList.add('light-theme');
-                  } else {
-                    document.documentElement.classList.add('dark');
-                    document.documentElement.classList.remove('light');
-                    if (document.body) document.body.classList.remove('light-theme');
-                  }
+                  var t = localStorage.getItem('somnus_theme') === 'light' ? 'light' : 'dark';
+                  var root = document.documentElement;
+                  root.dataset.tone = t === 'dark' ? 'flip' : 'paper';
+                  root.classList.toggle('dark', t === 'dark');
+                  root.classList.toggle('light', t === 'light');
+                  if (document.body) document.body.classList.toggle('light-theme', t === 'light');
                 } catch(e) {}
               })();
             `,
           }}
         />
       </head>
-      <body className="bg-[#0d1021] text-slate-100 min-h-screen antialiased">
+      <body className="min-h-screen antialiased">
         {children}
       </body>
     </html>

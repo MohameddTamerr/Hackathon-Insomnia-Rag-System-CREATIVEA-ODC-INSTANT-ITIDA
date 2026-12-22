@@ -88,17 +88,21 @@ export default function SomnusDashboard() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminDashboardOpen, setIsAdminDashboardOpen] = useState(false);
 
+  const applyTheme = (nextTheme: "dark" | "light") => {
+    if (typeof window === "undefined") return;
+    // The design tokens follow data-tone; the legacy navy components follow the
+    // light-theme class. Both are set here so the two can never disagree.
+    document.documentElement.dataset.tone = nextTheme === "dark" ? "flip" : "paper";
+    document.documentElement.classList.toggle("dark", nextTheme === "dark");
+    document.documentElement.classList.toggle("light", nextTheme === "light");
+    document.body.classList.toggle("light-theme", nextTheme === "light");
+    localStorage.setItem("somnus_theme", nextTheme);
+  };
+
   const handleToggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
     setTheme(nextTheme);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("somnus_theme", nextTheme);
-      if (nextTheme === "light") {
-        document.body.classList.add("light-theme");
-      } else {
-        document.body.classList.remove("light-theme");
-      }
-    }
+    applyTheme(nextTheme);
   };
 
   function generateUUID(): string {
@@ -117,11 +121,7 @@ export default function SomnusDashboard() {
   useEffect(() => {
     const savedTheme = (localStorage.getItem("somnus_theme") as "dark" | "light") || "dark";
     setTheme(savedTheme);
-    if (savedTheme === "light") {
-      document.body.classList.add("light-theme");
-    } else {
-      document.body.classList.remove("light-theme");
-    }
+    applyTheme(savedTheme);
 
     const savedEmail = localStorage.getItem("somnus_user_email") || "patient@somnus.health";
     const savedRole = localStorage.getItem("somnus_user_role") || "user";
@@ -240,10 +240,8 @@ export default function SomnusDashboard() {
     const isNewOrEmpty = !activeConv || activeConv.title === "New Consultation" || activeConv.title === "استشارة جديدة" || messages.length === 0;
 
     const title = isNewOrEmpty
-      ? queryText.length > 36
-        ? queryText.slice(0, 34) + "..."
-        : queryText
-      : activeConv?.title || queryText.slice(0, 34);
+      ? queryText.trim().slice(0, 160)
+      : activeConv?.title || queryText.trim().slice(0, 160);
 
     const updatedConv: Conversation = {
       id: targetConvId,
