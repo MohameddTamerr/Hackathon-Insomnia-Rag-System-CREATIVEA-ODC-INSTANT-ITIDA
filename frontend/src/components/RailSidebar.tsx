@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { SomnusMark } from "./SomnusMark";
 import {
   MessageSquare,
   Network,
@@ -53,18 +54,10 @@ export const RailSidebar: React.FC<RailSidebarProps> = ({
         {/* Brand Somnus Logo (High Visibility) */}
         <div
           onClick={() => onSelectNav("chats")}
-          className="w-11 h-11 rounded-2xl overflow-hidden cursor-pointer shadow-lg shadow-emerald-500/30 hover:scale-105 transition-all border-2 border-emerald-500/60 bg-[#0f1118] flex items-center justify-center p-0.5"
+          className="cursor-pointer hover:opacity-80 transition-all flex items-center justify-center"
           title="Somnus Clinical Decision Support System"
         >
-          <img
-            src="/somnuslogo_square.jpg"
-            alt="Somnus Logo"
-            className="w-full h-full object-cover rounded-xl"
-            onError={(e) => {
-              // fallback if square not loaded
-              (e.target as HTMLImageElement).src = "/somnuslogo.jpg";
-            }}
-          />
+          <SomnusMark size={30} />
         </div>
 
         {/* Navigation Rail Icons */}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { SomnusMark } from "./SomnusMark";
 import {
   Shield,
   Users,
@@ -274,16 +275,7 @@ export const AdminPortalView: React.FC<AdminPortalViewProps> = ({
       {/* Top Header */}
       <header className="px-8 py-4 bg-[#141630]/90 border-b border-[#272b54] flex items-center justify-between sticky top-0 z-30 shadow-xl backdrop-blur-xl">
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-lg shadow-violet-500/25 border border-violet-500/30 bg-[#0f1118] p-0.5">
-            <img
-              src="/somnuslogo_square.jpg"
-              alt="Somnus Logo"
-              className="w-full h-full object-cover rounded-xl"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = "/logo.jpg";
-              }}
-            />
-          </div>
+          <SomnusMark size={34} />
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-base font-black tracking-wider text-white uppercase">

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { SomnusMark } from "./SomnusMark";
 import {
   Shield,
   Lock,
@@ -197,16 +198,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
       {/* Top Navbar */}
       <header className="ds-header" style={{ height: 64 }}>
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl overflow-hidden shadow-lg shadow-violet-500/25 border border-violet-500/30 bg-[#0f1118] p-0.5">
-            <img
-              src="/somnuslogo_square.jpg"
-              alt="Somnus Logo"
-              className="w-full h-full object-cover rounded-xl"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = "/logo.jpg";
-              }}
-            />
-          </div>
+          <SomnusMark size={36} />
           <div>
             <h1 className="text-base font-black tracking-wider text-white uppercase flex items-center gap-1.5">
               SOMNUS <span className="text-violet-400 font-bold">AI</span>
@@ -231,15 +223,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
           
           {/* Header */}
           <div className="text-center space-y-2">
-            <div className="w-14 h-14 rounded-2xl overflow-hidden mx-auto shadow-xl shadow-violet-500/30 border border-violet-500/40 bg-[#0f1118] p-0.5">
-              <img
-                src="/somnuslogo_square.jpg"
-                alt="Somnus Logo"
-                className="w-full h-full object-cover rounded-xl"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = "/logo.jpg";
-                }}
-              />
+            <div className="mx-auto" style={{ display: "flex", justifyContent: "center" }}>
+              <SomnusMark size={44} />
             </div>
             <h2 className="text-2xl font-extrabold text-white tracking-tight">
               {mode === "login"

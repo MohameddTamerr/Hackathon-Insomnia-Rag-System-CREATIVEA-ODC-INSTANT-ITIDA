@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { Conversation } from "../lib/types";
+import { SomnusMark } from "./SomnusMark";
 import { en } from "../locales/en";
 import { ar } from "../locales/ar";
 
@@ -97,14 +98,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <aside className={`ds-side ${isMobileOpen ? "is-open" : ""}`}>
         <div className="ds-side-scroll">
           <div className="ds-brand">
-            <img
-              src="/somnuslogo_square.jpg"
-              alt="Somnus"
-              className="ds-brand-mark"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = "/logo.jpg";
-              }}
-            />
+            <SomnusMark size={30} className="ds-brand-mark" decorative />
             <div>
               <div className="ds-wordmark">Somnus</div>
               <div className="ds-wordmark-sub">

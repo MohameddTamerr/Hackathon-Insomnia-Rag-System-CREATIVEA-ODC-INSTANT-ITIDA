@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="512" height="512" role="img" aria-label="Somnus"
+     style="--mark-ink:#14161A;--mark-accent:#0E6B62">
+  <mask id="somnusMark" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+    <rect width="24" height="24" fill="black"/>
+    <circle cx="11.6" cy="11.5" r="7.7" fill="white"/>
+    <circle cx="14.3" cy="10.6" r="7.15" fill="black"/>
+  </mask>
+  <rect width="24" height="24" fill="var(--mark-ink, #14161A)" mask="url(#somnusMark)"/>
+  <path d="M2.4 21.2h19.2" stroke="var(--mark-accent, #0E6B62)" stroke-width="1.9" stroke-linecap="round"/>
+</svg>

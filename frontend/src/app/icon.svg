@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Somnus">
+  <rect width="32" height="32" rx="7" fill="#F4F2EC"/>
+  <g transform="translate(4 4)">
+    <mask id="somnusFav" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+      <rect width="24" height="24" fill="black"/>
+      <circle cx="11.4" cy="11.1" r="8.5" fill="white"/>
+      <circle cx="14.4" cy="10" r="7.9" fill="black"/>
+    </mask>
+    <rect width="24" height="24" fill="#14161A" mask="url(#somnusFav)"/>
+    <path d="M1.2 21.4h21.6" stroke="#0E6B62" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>

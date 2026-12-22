@@ -84,17 +84,20 @@ body {
 }
 .ds-brand {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 20px 18px 16px;
+  /* The mark is centred on the wordmark line, not on the two-line block: the subtitle
+     hangs below the wordmark instead of dragging the mark down with it. */
+  align-items: flex-start;
+  gap: 11px;
+  padding: 18px 18px 15px;
 }
 .ds-brand-mark {
+  /* Inline SVG, not an image: no border, no radius, no thumbnail frame. */
   width: 30px;
   height: 30px;
-  border-radius: var(--r-sm);
-  object-fit: cover;
-  border: 1px solid var(--line-2);
   flex: 0 0 auto;
+  display: block;
+  color: var(--ink);
+  margin-top: -9px; /* optical centring against the 17px wordmark */
 }
 .ds-wordmark {
   font-family: var(--font-display);
@@ -110,6 +113,7 @@ body {
   letter-spacing: 0.15em;
   text-transform: uppercase;
   color: var(--ink-3);
+  white-space: nowrap;
   margin-top: 5px;
 }
 .ds-brand-actions {
