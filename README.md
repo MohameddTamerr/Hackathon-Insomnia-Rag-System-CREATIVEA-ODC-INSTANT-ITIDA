@@ -2,7 +2,7 @@
 
 <div align="center">
 
-![Somnus Logo](assets/somnuslogo.jpg)
+<img src="assets/branding/somnus-mark.svg" alt="Somnus mark" width="96">
 
 ### **Empowering Clinicians & Insomnia Sufferers with Evidence-Grounded AI Support**
 *Grounded in AASM, VA/DoD 2025, and NICE Clinical Practice Guidelines with 100% Source Traceability & Zero Hallucination Guarantee.*
