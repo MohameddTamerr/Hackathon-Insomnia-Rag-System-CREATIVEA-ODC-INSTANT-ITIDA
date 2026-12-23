@@ -271,15 +271,12 @@ svg filter,
 }
 
 .lg-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-2);
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
-  background: var(--surface-3);
+  color: var(--ink);
 }
 
 .lg-wordmark {

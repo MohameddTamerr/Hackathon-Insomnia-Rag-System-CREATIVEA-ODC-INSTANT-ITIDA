@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Mail, Lock, Activity, ShieldCheck, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "../../lib/supabaseClient";
+import { SomnusMark } from "../../components/SomnusMark";
 
 export default function AuthPage() {
   const router = useRouter();
@@ -98,9 +99,7 @@ export default function AuthPage() {
     <div className="lg-page">
       <div className="lg-card">
         <div className="lg-brand">
-          <div className="lg-mark">
-            <Activity size={18} />
-          </div>
+          <SomnusMark size={34} className="lg-mark" decorative />
           <div>
             <h1 className="lg-wordmark">Somnus</h1>
             <p className="lg-sub">Clinical decision support</p>
