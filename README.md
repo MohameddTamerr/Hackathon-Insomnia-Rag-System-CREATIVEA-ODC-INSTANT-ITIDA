@@ -85,7 +85,7 @@ Despite published consensus from the **American Academy of Sleep Medicine (AASM)
 ### 1. 🎙️ Live Voice Interaction (ChatGPT / Gemini Live Aesthetic)
 - **Natural Conversational Voice**: Real-time bi-directional voice consultation powered by browser-level high-grade speech synthesis with zero robotic cadence.
 - **Dynamic Waveform Visualizer & Liquid Glowing Orb**: Fluid multi-layer animations that respond instantly to speaking, thinking, and listening states.
-- **Sub-50ms Ultra-Low Latency**: Immediate answer streaming with interruptible playback and instant question chips.
+- **33 ms median answer latency on CPU**: measured end-to-end on `/api/chat` with no LLM key configured, on a single 1-vCPU AMD EPYC core: median 33 ms across the 13 evaluation questions that run retrieval (range 26-38 ms), while the crisis and off-topic guards return in 1-2 ms. The figure times the app's own retrieval and answer assembly, not LLM generation. Answer streaming, interruptible playback and question chips stay instant.
 
 ### 2. 📑 Grounded Hybrid RAG with a Citation on Every Quoted Claim
 - **Page-Preserving PDF Parsing**: Preserves exact document names, sections, and page numbers across all authoritative medical guidelines.
