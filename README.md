@@ -5,7 +5,7 @@
 <img src="assets/branding/somnus-mark.svg" alt="Somnus mark" width="96">
 
 ### **Empowering Clinicians & Insomnia Sufferers with Evidence-Grounded AI Support**
-*Grounded in AASM, VA/DoD 2025, and NICE Clinical Practice Guidelines with 100% Source Traceability & Zero Hallucination Guarantee.*
+*Grounded in AASM, VA/DoD 2025, and NICE Clinical Practice Guidelines. Every quoted claim carries the guideline, section and page it came from, and on the shipped index 20 evaluation questions score Recall@3 70.00%, Recall@5 80.00% and MRR@10 0.7352 ([benchmark](#-clinical-benchmark-evaluation)).*
 
 [![Next.js](https://img.shields.io/badge/Frontend-Next.js%2014-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
@@ -87,7 +87,7 @@ Despite published consensus from the **American Academy of Sleep Medicine (AASM)
 - **Dynamic Waveform Visualizer & Liquid Glowing Orb**: Fluid multi-layer animations that respond instantly to speaking, thinking, and listening states.
 - **Sub-50ms Ultra-Low Latency**: Immediate answer streaming with interruptible playback and instant question chips.
 
-### 2. 📑 Grounded Hybrid RAG with 100% Citation Traceability
+### 2. 📑 Grounded Hybrid RAG with a Citation on Every Quoted Claim
 - **Page-Preserving PDF Parsing**: Preserves exact document names, sections, and page numbers across all authoritative medical guidelines.
 - **Dense + Sparse RRF Retrieval**: Combines semantic embeddings (`BAAI/bge-small-en-v1.5`, 384-dim on CPU; `BAAI/bge-m3` only when a CUDA GPU is present) with lexical token matching (`BM25Okapi`).
 - **Sentence-Level Evidence Reranking**: Each of the ten fused candidates is split into sentences and scored by how much of the question it covers (IDF-weighted, with a bonus for recommendation statements). The best sentence becomes the quoted answer, so the passage that states the recommendation outranks the one that merely mentions the topic.
