@@ -8,6 +8,7 @@ interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   userEmail: string;
+  userRole?: string;
   onSignOut?: () => void;
 }
 
@@ -15,6 +16,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   isOpen,
   onClose,
   userEmail,
+  userRole,
   onSignOut,
 }) => {
   if (!isOpen) return null;
@@ -29,8 +31,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   };
 
-  const isOwner = userEmail === "easyyapp@gmail.com" || userEmail.includes("owner");
-  const isAdmin = isOwner || userEmail.includes("admin") || userEmail === "admin@somnus.health";
+  const isOwner = userRole === "owner";
+  const isAdmin = isOwner || userRole === "admin";
   const roleLabel = isOwner ? "OWNER" : isAdmin ? "ADMIN" : "MEMBER";
 
   return (
