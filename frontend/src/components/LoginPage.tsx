@@ -46,9 +46,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
     setSuccessMsg(null);
 
     const inputEmail = email.trim().toLowerCase();
-    const isOwner = inputEmail === "easyyapp@gmail.com" || inputEmail.includes("owner");
-    const isAdmin = isOwner || inputEmail === "admin@somnus.health" || inputEmail.includes("admin");
-    const role = isOwner ? "owner" : isAdmin ? "admin" : "user";
 
     // 1. FORGOT PASSWORD FLOW
     if (mode === "forgot") {
@@ -96,7 +93,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
           if (res.ok) {
             setSuccessMsg("Password updated successfully! Logging you in with your new credentials...");
             setTimeout(() => {
-              onLoginSuccess(inputEmail, role);
+              setSuccessMsg("Password updated successfully. Sign in with your new password.");
+              setOtpStep("request");
+              setMode("login");
+              setLoading(false);
               setLoading(false);
             }, 900);
           } else {
@@ -124,7 +124,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
       const data = await res.json().catch(() => ({}));
       
       if (res.ok) {
-        const finalRole = data.user?.role || role;
+        const finalRole = data.user?.role || "user";
         if (mode === "register") {
           setSuccessMsg("Account registered successfully! Redirecting to Somnus workspace...");
           setTimeout(() => {
@@ -154,7 +154,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
             password,
           });
           if (!error && data.user?.email) {
-            onLoginSuccess(data.user.email, role);
+            onLoginSuccess(data.user.email, "user");
             setLoading(false);
             return;
           } else if (error) {
@@ -168,7 +168,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
             password,
           });
           if (!error && data.user?.email) {
-            onLoginSuccess(data.user.email, role);
+            onLoginSuccess(data.user.email, "user");
             setLoading(false);
             return;
           } else if (error) {
@@ -472,22 +472,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess, lang }) =>
             </button>
           </form>
 
-          {/* Quick Demo Credentials */}
-          <div className="p-3.5 rounded-2xl bg-[#111327] border border-[#23264c] text-[11px] text-slate-400 space-y-1">
-            <div className="flex items-center justify-between text-slate-300 font-semibold pb-1 border-b border-[#23264c]">
-              <span>{lang === "en" ? "Demo Accounts:" : "الحسابات التجريبية:"}</span>
-              <span className="text-[10px] text-violet-400 font-mono">Isolated</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-300">👑 Admin / Owner:</span>
-              <span className="font-mono text-amber-300 font-bold">easyyapp@gmail.com / easy2026</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-300">👤 User / Client:</span>
-              <span className="font-mono text-violet-300 font-bold">patient@care.com / Patient@123</span>
-            </div>
-          </div>
-        </div>
+          {/* Accounts are created through Create Account; no shared demo logins are published. */}        </div>
       </main>
 
       {/* Footer */}
