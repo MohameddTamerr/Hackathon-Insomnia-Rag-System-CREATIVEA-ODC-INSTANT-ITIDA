@@ -67,7 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const t = lang === "en" ? en : ar;
   const isLight = theme === "light";
   const [searchQuery, setSearchQuery] = useState("");
-  const isOwner = userRole === "owner" || userEmail === "easyyapp@gmail.com" || userEmail?.includes("owner");
+  const isOwner = userRole === "owner";
   const isAdmin = isOwner || userRole === "admin" || userEmail?.includes("admin");
 
   const filteredConversations = conversations.filter((c) =>
