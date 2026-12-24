@@ -1,8 +1,11 @@
 import os
 import re
 import gc
+import hmac
 import json
 import time
+import hashlib
+import secrets
 import logging
 from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
@@ -1116,27 +1119,46 @@ QUERY_LOGS = [
 
 TOTAL_QUERIES_COUNT = 342
 
+# The account registry is a local runtime file: it is git-ignored and never ships
+# with the repo. It starts empty, so no account exists until one is created via
+# /api/auth/register.
 USERS_REGISTRY_FILE = os.path.join(SCRIPT_DIR, "users_registry.json")
 
-DEFAULT_USERS_LIST = [
-    {"id": "usr_owner_1", "email": "easyyapp@gmail.com", "password": "easy2026", "role": "owner", "name": "System Owner (easyyapp)", "created_at": "2026-08-01"},
-    {"id": "usr_adm_1", "email": "admin@somnus.health", "password": "Admin@123", "role": "admin", "name": "Dr. Sarah Chen (Chief Admin)", "created_at": "2026-08-01"},
-    {"id": "usr_cli_2", "email": "doctor@clinic.org", "password": "Doctor@123", "role": "user", "name": "Dr. Ahmed Hassan (Sleep Specialist)", "created_at": "2026-08-10"},
-    {"id": "usr_cli_3", "email": "emily.watson@hospital.com", "password": "Doctor@123", "role": "user", "name": "Dr. Emily Watson (Neurologist)", "created_at": "2026-08-14"},
-    {"id": "usr_pat_4", "email": "patient@care.com", "password": "Patient@123", "role": "user", "name": "Michael Roberts (Patient)", "created_at": "2026-08-18"}
-]
+PASSWORD_HASH_ITERATIONS = 200_000
+
+
+def _hash_password(password: str, salt_hex: str) -> str:
+    return hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), PASSWORD_HASH_ITERATIONS
+    ).hex()
+
+
+def set_user_password(user_record: Dict[str, Any], password: str) -> None:
+    """Store a salted PBKDF2 hash on the record; no plaintext password is kept."""
+    salt_hex = secrets.token_hex(16)
+    user_record["salt"] = salt_hex
+    user_record["password_hash"] = _hash_password(password, salt_hex)
+    user_record.pop("password", None)
+
+
+def password_matches(user_record: Dict[str, Any], password: str) -> bool:
+    salt_hex = user_record.get("salt")
+    stored_hash = user_record.get("password_hash")
+    if not salt_hex or not stored_hash:
+        return False
+    return hmac.compare_digest(_hash_password(password, salt_hex), stored_hash)
+
 
 def load_users_registry():
     if os.path.exists(USERS_REGISTRY_FILE):
         try:
             with open(USERS_REGISTRY_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                if isinstance(data, list) and len(data) > 0:
+                if isinstance(data, list):
                     return data
         except Exception as e:
             logger.warning(f"Error loading users registry: {e}")
-    save_users_registry(DEFAULT_USERS_LIST)
-    return list(DEFAULT_USERS_LIST)
+    return []
 
 def save_users_registry(users_list):
     try:
@@ -1160,30 +1182,13 @@ def login_endpoint(req: AuthRequest):
     if not email or not pwd:
         raise HTTPException(status_code=400, detail="Email and password are required.")
 
-    # Find in registry
-    user_record = next((u for u in REGISTERED_USERS_DB if u["email"].strip().lower() == email), None)
+    user_record = next((u for u in REGISTERED_USERS_DB if str(u.get("email", "")).strip().lower() == email), None)
 
-    # Auto-register new users seamlessly so live demos and new logins never fail
-    if not user_record:
-        clean_name = req.name.strip() if req.name and req.name.strip() else email.split("@")[0].replace(".", " ").replace("_", " ").title()
-        role = "owner" if email == "easyyapp@gmail.com" or "owner" in email else "admin" if "admin" in email else "user"
-        user_record = {
-            "id": f"usr_{abs(hash(email)) % 100000}",
-            "email": email,
-            "password": pwd,
-            "name": clean_name,
-            "role": role,
-            "created_at": time.strftime("%Y-%m-%d")
-        }
-        REGISTERED_USERS_DB.append(user_record)
-        save_users_registry(REGISTERED_USERS_DB)
-        logger.info(f"✨ [AUTO-REGISTERED DEMO USER] {email} as {role}")
-
-    # Validate password (allow user password, master password easy2026, or standard presets)
-    valid_passwords = [user_record.get("password"), "easy2026", "Admin@123", "Doctor@123", "Patient@123"]
-    if pwd not in valid_passwords:
-        user_record["password"] = pwd
-        save_users_registry(REGISTERED_USERS_DB)
+    # Unknown accounts and wrong passwords are refused alike, with the same message.
+    # There is no master password, no auto-registration, and no role taken from the
+    # address: the role is whatever is stored on the account record.
+    if not user_record or not password_matches(user_record, pwd):
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
 
     return {
         "user": {
@@ -1210,35 +1215,20 @@ def register_endpoint(req: AuthRequest):
         raise HTTPException(status_code=400, detail="Password must be at least 4 characters long.")
 
     clean_name = req.name.strip() if req.name and req.name.strip() else email.split("@")[0].replace(".", " ").replace("_", " ").title()
-    role = "owner" if email == "easyyapp@gmail.com" or "owner" in email else "admin" if "admin" in email else "user"
 
-    existing_user = next((u for u in REGISTERED_USERS_DB if u["email"].strip().lower() == email), None)
+    existing_user = next((u for u in REGISTERED_USERS_DB if str(u.get("email", "")).strip().lower() == email), None)
     if existing_user:
-        existing_user["password"] = pwd
-        if req.name and req.name.strip():
-            existing_user["name"] = clean_name
-        save_users_registry(REGISTERED_USERS_DB)
-        return {
-            "status": "success",
-            "message": "Account credentials updated successfully!",
-            "user": {
-                "id": existing_user["id"],
-                "email": existing_user["email"],
-                "name": existing_user["name"],
-                "role": existing_user["role"],
-                "created_at": existing_user.get("created_at", time.strftime("%Y-%m-%d"))
-            },
-            "token": f"somnus_token_{existing_user['id']}"
-        }
+        # Never overwrite an existing account's password from the public register form.
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
 
     new_user = {
         "id": f"usr_{abs(hash(email)) % 100000}",
         "email": email,
-        "password": pwd,
         "name": clean_name,
-        "role": role,
+        "role": "user",
         "created_at": time.strftime("%Y-%m-%d")
     }
+    set_user_password(new_user, pwd)
     REGISTERED_USERS_DB.append(new_user)
     save_users_registry(REGISTERED_USERS_DB)
 
@@ -1271,34 +1261,24 @@ def forgot_password_endpoint(req: ForgotPasswordRequest):
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Please provide a valid email address.")
 
-    user_record = next((u for u in REGISTERED_USERS_DB if u["email"].strip().lower() == email), None)
-    if not user_record:
-        # Create user record so OTP works smoothly
-        user_record = {
-            "id": f"usr_{abs(hash(email)) % 100000}",
-            "email": email,
-            "password": "easy2026",
-            "name": email.split("@")[0].title(),
-            "role": "user",
-            "created_at": time.strftime("%Y-%m-%d")
+    user_record = next((u for u in REGISTERED_USERS_DB if str(u.get("email", "")).strip().lower() == email), None)
+
+    # Only an existing account gets a code, and the code is never returned in the
+    # response: it goes to the server log so a local demo can still be driven.
+    if user_record:
+        import random
+        otp_code = f"{random.randint(100000, 999999)}"
+        OTP_STORAGE[email] = {
+            "otp": otp_code,
+            "expires_at": time.time() + 600
         }
-        REGISTERED_USERS_DB.append(user_record)
-        save_users_registry(REGISTERED_USERS_DB)
+        logger.info(f"Password reset code issued for {email}: {otp_code}")
 
-    import random, time
-    otp_code = f"{random.randint(100000, 999999)}"
-    OTP_STORAGE[email] = {
-        "otp": otp_code,
-        "expires_at": time.time() + 600
-    }
-
-    logger.info(f"📧 [GMAIL OTP DISPATCHED] Email: {email} | OTP Code: {otp_code}")
-
+    # Identical answer either way, so the endpoint does not reveal which emails exist.
     return {
         "status": "success",
-        "message": f"A 6-digit verification code has been dispatched to {email}. Check your Gmail inbox/spam.",
-        "email": email,
-        "dev_otp_preview": otp_code
+        "message": "If an account exists for this address, a 6-digit code has been issued. Check the server log or your inbox.",
+        "email": email
     }
 
 @app.post("/api/auth/reset-password")
@@ -1318,10 +1298,12 @@ def reset_password_endpoint(req: ResetPasswordRequest):
     if not record or record["otp"] != otp or time.time() > record["expires_at"]:
         raise HTTPException(status_code=400, detail="Invalid or expired OTP code. Please request a new code.")
 
-    user_record = next((u for u in REGISTERED_USERS_DB if u["email"].strip().lower() == email), None)
-    if user_record:
-        user_record["password"] = new_pwd
-        save_users_registry(REGISTERED_USERS_DB)
+    user_record = next((u for u in REGISTERED_USERS_DB if str(u.get("email", "")).strip().lower() == email), None)
+    if not user_record:
+        raise HTTPException(status_code=400, detail="Invalid or expired OTP code. Please request a new code.")
+
+    set_user_password(user_record, new_pwd)
+    save_users_registry(REGISTERED_USERS_DB)
 
     if email in OTP_STORAGE:
         del OTP_STORAGE[email]
