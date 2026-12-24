@@ -44,7 +44,7 @@ export const RailSidebar: React.FC<RailSidebarProps> = ({
   userRole = "user",
   onOpenAdminDashboard,
 }) => {
-  const isOwner = userRole === "owner" || userEmail === "easyyapp@gmail.com" || userEmail?.includes("owner");
+  const isOwner = userRole === "owner";
   const isAdmin = isOwner || userRole === "admin" || userEmail?.includes("admin");
 
   return (
