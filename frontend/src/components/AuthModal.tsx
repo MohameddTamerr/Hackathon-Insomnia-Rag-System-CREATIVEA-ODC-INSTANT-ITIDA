@@ -32,8 +32,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setErrorMsg(null);
 
     const inputEmail = email.trim().toLowerCase();
-    const isOwnerOrAdmin = inputEmail === "easyyapp@gmail.com" || inputEmail.includes("owner") || inputEmail.includes("admin") || inputEmail === "admin@somnus.health";
-    const role = isOwnerOrAdmin ? "owner" : "user";
 
     try {
       const res = await fetch("http://127.0.0.1:8000/api/auth/login", {
@@ -43,7 +41,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       });
       if (res.ok) {
         const data = await res.json();
-        onAuthSuccess(data.user?.email || inputEmail, data.user?.role || role);
+        onAuthSuccess(data.user?.email || inputEmail, data.user?.role || "user");
         setLoading(false);
         onClose();
         return;
@@ -65,14 +63,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             password,
           });
           if (error) throw error;
-          if (data.user?.email) onAuthSuccess(data.user.email, role);
+          if (data.user?.email) onAuthSuccess(data.user.email, "user");
         } else {
           const { data, error } = await supabase.auth.signInWithPassword({
             email: inputEmail,
             password,
           });
           if (error) throw error;
-          if (data.user?.email) onAuthSuccess(data.user.email, role);
+          if (data.user?.email) onAuthSuccess(data.user.email, "user");
         }
         onClose();
       } catch (err: any) {
