@@ -30,3 +30,6 @@ Thumbs.db
 # Local environment files (never commit secrets)
 .env.local
 .env*.local
+
+# Local account registry (password hashes for local accounts; never commit it)
+backend/users_registry.json
