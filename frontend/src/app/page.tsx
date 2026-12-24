@@ -56,8 +56,6 @@ export default function SomnusDashboard() {
   });
   const [userRole, setUserRole] = useState<string>(() => {
     if (typeof window !== "undefined") {
-      const savedEmail = localStorage.getItem("somnus_user_email");
-      if (savedEmail && (savedEmail === "easyyapp@gmail.com" || savedEmail.includes("owner"))) return "owner";
       return localStorage.getItem("somnus_user_role") || "user";
     }
     return "user";
@@ -127,8 +125,7 @@ export default function SomnusDashboard() {
     const savedRole = localStorage.getItem("somnus_user_role") || "user";
     const emailClean = savedEmail.trim().toLowerCase();
     setUserEmail(emailClean);
-    const role = emailClean === "easyyapp@gmail.com" || emailClean.includes("owner") ? "owner" : (savedRole || "user");
-    setUserRole(role);
+    setUserRole(savedRole || "user");
     setIsAuthenticated(true);
     loadUserData(emailClean);
   }, []);
@@ -169,7 +166,7 @@ export default function SomnusDashboard() {
 
   const handleLoginSuccess = (email: string, role: string) => {
     const emailClean = email.trim().toLowerCase();
-    const finalRole = emailClean === "easyyapp@gmail.com" || emailClean.includes("owner") ? "owner" : role;
+    const finalRole = role || "user";
 
     setUserEmail(emailClean);
     setUserRole(finalRole);
@@ -539,7 +536,7 @@ export default function SomnusDashboard() {
         onClose={() => setIsAuthModalOpen(false)}
         userEmail={userEmail}
         onAuthSuccess={(email, role) => {
-          const assignedRole = email === "easyyapp@gmail.com" || email.includes("admin") || email.includes("owner") ? "owner" : (role || "user");
+          const assignedRole = role || "user";
           setUserEmail(email);
           setUserRole(assignedRole);
           if (typeof window !== "undefined") {
@@ -556,6 +553,7 @@ export default function SomnusDashboard() {
           isOpen={isProfileModalOpen}
           onClose={() => setIsProfileModalOpen(false)}
           userEmail={userEmail}
+          userRole={userRole}
           onSignOut={handleSignOut}
         />
       )}
