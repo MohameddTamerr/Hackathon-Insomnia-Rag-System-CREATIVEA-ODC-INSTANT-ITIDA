@@ -1,0 +1,11 @@
+[
+  {
+    "id": "usr_example_1",
+    "email": "user@example.com",
+    "name": "Example User",
+    "role": "user",
+    "salt": "REPLACE_WITH_16_RANDOM_BYTES_AS_HEX",
+    "password_hash": "REPLACE_WITH_PBKDF2_SHA256_HEX_200000_ITERATIONS",
+    "created_at": "2026-01-01"
+  }
+]
